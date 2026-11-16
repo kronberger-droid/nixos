@@ -564,8 +564,14 @@ in {
     (lib.mkIf (cfg.enable && cfg.remoteControl.enable) {
       systemd.services.claude-remote-control = {
         description = "Claude Code Remote Control server (on demand)";
-        after = ["network-online.target"];
-        wants = ["network-online.target"];
+        # agenix-chown too, for the race described at tuwunel in
+        # modules/system/services/matrix.nix: a switch that adds a secret
+        # restarts this unit (when a window is open) alongside agenix, and
+        # without `wants` it can start against the previous generation, fail
+        # at CREDENTIALS and roll the deploy back. Hit on homeserver when the
+        # nushell-token was added.
+        after = ["network-online.target" "agenix-chown.service"];
+        wants = ["network-online.target" "agenix-chown.service"];
         # Retry for as long as the window lasts: before the account's first
         # claude.ai login (`claude-sandbox`, then `claude`) it just exits.
         startLimitIntervalSec = 0;
