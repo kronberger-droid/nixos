@@ -17,6 +17,7 @@
     ./signal.nix
     ./equibop.nix
     ./zapzap.nix
+    ./nchat.nix
     ./element.nix
     ./aerion.nix
     ./taildrop.nix

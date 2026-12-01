@@ -4,6 +4,8 @@
     # helium: see helium.nix, which also wires up Widevine
 
     # Messaging
+    # nchat: sandboxed, see nchat.nix. Link it once with `nchat --setup`, which
+    # shows the QR code.
     # aerion, zapzap: sandboxed, see aerion.nix and zapzap.nix
     # signal-desktop: sandboxed, see signal.nix
     # equibop: sandboxed, see equibop.nix. It replaces vesktop, which could
