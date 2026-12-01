@@ -1,7 +1,7 @@
 # The prompt, in nushell instead of starship.
 #
 #     use prompt.nu
-#     $env.PROMPT_COMMAND = {|| prompt left }
+#     $env.config.prompt.left = {|| prompt left }
 #
 # Everything here runs in-process except git, which is one call to the `gstat`
 # plugin: a process that stays up between prompts and keeps the repository

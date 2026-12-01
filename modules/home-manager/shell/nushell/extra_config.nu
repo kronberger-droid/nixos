@@ -42,6 +42,10 @@ $env.config.status_line = {enable: true, errors: true, signature: false, type: f
 # handle goes with it, so give this one long enough to survive reading output.
 $env.config.plugin_gc.plugins.gstat = {enabled: true, stop_after: 10min}
 
+# Keeps the last result as `$ans.last`, which is off at the default of 0.
+# The budget is per shell and a larger result is cut down to fit it.
+$env.config.max_last_result_size = 10mb
+
 # Bracket and quote auto-pairing (nushell#19199, main only until 0.118).
 $env.config.auto_pairs.enable = true
 

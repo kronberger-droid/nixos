@@ -772,7 +772,9 @@ in {
       #
       # mkAfter since starship's enableNushellIntegration writes into this same
       # option and its export-env `load-env` installs PROMPT_COMMAND, so we can
-      # only wrap the closure once that has run.
+      # only wrap the closure once that has run. That branch stays on the
+      # `$env.PROMPT_*` variables for the same reason: they are starship'"'"'s,
+      # and a variable that is set wins over `$env.config.prompt`.
       (lib.mkAfter (''
 
           use ~/.config/nushell/prompt.nu
@@ -780,15 +782,15 @@ in {
         + (
           if hasGstat
           then ''
-            $env.PROMPT_COMMAND = {|| prompt left }
-            $env.PROMPT_COMMAND_RIGHT = {|| prompt right }
+            $env.config.prompt.left = {|| prompt left }
+            $env.config.prompt.right = {|| prompt right }
             # What starship's init used to set alongside its prompt: no
             # indicator of the prompt's own, its continuation mark, and the
             # right side on the input line (see `right_format` below for why
             # that row).
-            $env.PROMPT_INDICATOR = ""
-            $env.PROMPT_MULTILINE_INDICATOR = $"(ansi dark_gray)∙(ansi reset) "
-            $env.config.render_right_prompt_on_last_line = true
+            $env.config.prompt.indicator = ""
+            $env.config.prompt.multiline = $"(ansi dark_gray)∙(ansi reset) "
+            $env.config.prompt.render_right_on_last_line = true
           ''
           else ''
             let starship_prompt = $env.PROMPT_COMMAND
@@ -796,9 +798,8 @@ in {
           ''
         )
         + ''
-          $env.TRANSIENT_PROMPT_COMMAND = {|| prompt transient }
-          # Unset, the collapsed line would keep the live right prompt.
-          $env.TRANSIENT_PROMPT_COMMAND_RIGHT = ""
+          # The right side needs no line: `transient.right` defaults to empty.
+          $env.config.prompt.transient.left = {|| prompt transient }
         ''))
     ];
 
