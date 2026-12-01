@@ -26,7 +26,7 @@
 # places Tab does not connect takes one short visit per field. After a
 # field was typed or copied from the field list, sieb opens on that list
 # again with the field selected; after anything else, on the entries with
-# the entry selected. Only the entry's id, name and type and the field's
+# the entry selected, which for a typed queue is the one queued last. Only the entry's id, name and type and the field's
 # name are kept, in $XDG_RUNTIME_DIR, and not at all without one. It
 # should last as long as the unlock, which the script cannot see ending:
 # the wrapper sets RBW_PICKER_FRESH when it had to unlock the vault.
@@ -423,6 +423,8 @@ def main [choice?: string] {
             }
         }
         "type-queue" if ($queue | is-not-empty) => {
+            # The queue keeps no type, and the entries only select by id.
+            remember ($queue | last | valid-entry)
             act queue ...($queue | each {|it| [$it.id $it.field] } | flatten)
         }
         "clear" => { entries-menu [] }
