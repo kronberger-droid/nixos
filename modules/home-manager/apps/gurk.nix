@@ -22,6 +22,8 @@
         # is never the terminal's foreground group. Reading the tty then gets
         # `SIGTTIN`.
         sharePgid = true;
+        # Linking writes a temp dir, and there is no host /tmp in here.
+        tmpfs = ["/tmp"];
         bind.rw = [
           # The linked-device keys and the message store live in the data
           # dir, so a fresh one would mean linking again.
