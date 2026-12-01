@@ -18,6 +18,7 @@
     ./equibop.nix
     ./zapzap.nix
     ./nchat.nix
+    ./gurk.nix
     ./element.nix
     ./aerion.nix
     ./taildrop.nix

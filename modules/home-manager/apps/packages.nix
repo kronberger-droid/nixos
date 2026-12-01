@@ -8,6 +8,7 @@
     # shows the QR code.
     # aerion, zapzap: sandboxed, see aerion.nix and zapzap.nix
     # signal-desktop: sandboxed, see signal.nix
+    # gurk (Signal TUI): sandboxed, see gurk.nix. Link it with `gurk --relink`.
     # equibop: sandboxed, see equibop.nix. It replaces vesktop, which could
     # not render incoming webcams on P14E. Same venmic screenshare lineage
     # (Equibop forks vesktop) on a newer Electron, and it builds with bun
