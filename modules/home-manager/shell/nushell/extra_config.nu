@@ -11,6 +11,9 @@ $env.config = {
 	# entries be removed with `query db "DELETE FROM history WHERE ..."`.
 	history: {
 		file_format: sqlite
+		# Up-arrow and hints stay within the session, plus what was there
+		# before it started. Everything is still written to the one file.
+		isolation: true
 	}
 	cursor_shape: {
 		vi_insert: line
