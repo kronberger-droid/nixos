@@ -7,7 +7,6 @@
 # What this deliberately leaves out:
 #   - programs.ssh: no cluster aliases and no addKeysToAgent. The account's
 #     one key sits unencrypted in ~/.ssh and ssh finds it on its own.
-#   - helix: the agent edits through its own tools.
 {
   config,
   lib,
@@ -26,7 +25,9 @@
       ../shell/git.nix
       ../shell/tools.nix
       ../editors/dev-tools.nix
+      ../editors/helix.nix
       ../theming/base16-scheme.nix
+      ../theming/ansi.nix
       ../apps/claude-settings.nix
     ];
 
@@ -50,6 +51,13 @@
     # fine-grained token that extra_env.nu puts in GH_TOKEN, and gh's git
     # credential helper (on by default) hands that to git for https pushes.
     programs.gh.settings.git_protocol = lib.mkForce "https";
+
+    # The agent edits through its own tools, but Claude Code's Ctrl+G and
+    # reedline's buffer editor run `$EDITOR` under this uid, and that is me
+    # typing. Without the module they got the system `hx` with no config.
+    # The language tooling only where a desktop has it in the closure
+    # already.
+    helix.minimal = !config.programs.niri.enable;
 
     # Everything else about Claude Code comes from claude-settings.nix, same
     # as the primary user. Only this account's CLAUDE.md gets an extra
