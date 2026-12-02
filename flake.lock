@@ -766,11 +766,11 @@
     "nushell-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795866865,
-        "narHash": "sha256-MaWBSu/H/PkJEZ3hYNDHFI3nJgTEa3uGkGU6pFwgM3M=",
+        "lastModified": 1796243961,
+        "narHash": "sha256-RqlMECXxHE859Dk8VgTHbFUBR+qyBleqFBWN19Et5Ds=",
         "owner": "kronberger-droid",
         "repo": "nushell",
-        "rev": "6856451fee3c6ac079f76941e0e41c60b2b9618e",
+        "rev": "20909a5d947d48a397d6683d9e59471b68b56f89",
         "type": "github"
       },
       "original": {
