@@ -6,6 +6,20 @@
 }: let
   mkNixPak = inputs.nixpak.lib.nixpak {inherit lib pkgs;};
 
+  # Ctrl-o composes in this. The built-in `base16_transparent` theme uses the
+  # ANSI slots, so Helix follows the scheme here too. The real config is a
+  # live out-of-store symlink that the sandbox cannot see, so this is a
+  # small stand-in with soft wrap for prose. Same file as in nchat.nix.
+  helixConf = pkgs.writeText "gurk-helix.toml" ''
+    theme = "base16_transparent"
+
+    [editor]
+    bufferline = "never"
+
+    [editor.soft-wrap]
+    enable = true
+  '';
+
   # gurk (Signal TUI, a linked secondary device) in a bubblewrap sandbox, on
   # the pattern of nchat.nix: network, the inherited tty and its own state.
   gurk = mkNixPak {
@@ -33,9 +47,22 @@
           (sloth.concat' sloth.homeDir "/Downloads")
         ];
         # The terminal's terminfo entry comes with the system profile.
-        bind.ro = ["/run/current-system/sw/share/terminfo"];
+        bind.ro = [
+          "/run/current-system/sw/share/terminfo"
+          # The editor may be started through `/bin/sh`, which is not there.
+          ["${pkgs.bash}/bin/sh" "/bin/sh"]
+        ];
+        # Only the app closure is visible inside, so Helix and its config
+        # have to be named.
+        extraStorePaths = [pkgs.helix helixConf pkgs.bash];
         env = {
           TERMINFO_DIRS = "/run/current-system/sw/share/terminfo";
+          # gurk hands the choice to the `edit` crate, which reads
+          # `$VISUAL` first and then `$EDITOR`.
+          VISUAL = "${pkgs.helix}/bin/hx -c ${helixConf}";
+          EDITOR = "${pkgs.helix}/bin/hx -c ${helixConf}";
+          # Helix logs to `~/.cache/helix`, which is not there.
+          XDG_CACHE_HOME = "/tmp";
           GH_TOKEN = "";
           GITHUB_TOKEN = "";
           GITHUB_PERSONAL_ACCESS_TOKEN = "";
