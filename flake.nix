@@ -209,8 +209,9 @@
     # Temporarily on my fork's `daily`: upstream main plus what is not merged
     # there yet. Each piece leaves the branch as it lands upstream; go back
     # to `github:nushell/nushell` once it is empty.
-    # - reedline repointed at the frame painter (reedline#1299), to
-    #   daily-drive it. `REEDLINE_FRAME_PAINTER` in desktop.nix switches it on.
+    # - reedline repointed at the frame painter v2 branch and the
+    #   `frame-painter` experimental option that turns it on, to daily-drive
+    #   it. `NU_EXPERIMENTAL_OPTIONS` in desktop.nix sets the option.
     # - the `gstat` plugin keeping its repository open, `--exact-tag`, and no
     #   hash check on every object read (branches `gstat-*` on the fork).
     nushell-src = {
