@@ -25,15 +25,21 @@
 # firmware and the TPM slot added, by hand, in this order:
 #   sbctl enroll-keys -m        (firmware in Setup Mode)
 #   enable Secure Boot in the firmware, reboot, `sbctl verify`
-#   systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto \
-#     --tpm2-pcrs=7+15:sha256=0000000000000000000000000000000000000000000000000000000000000000 \
-#     /dev/disk/by-partlabel/disk-main-luks
+#   sudo enroll-tpm
 # Enrolling the TPM before Secure Boot is on seals against the wrong PCR 7;
 # it fails safe, back to the passphrase prompt, but has to be redone.
 #
-# Check the measuring half after any boot: `systemd-analyze pcrs 15` must
-# not be all zeros. If it is, nothing extended it, the zero-PCR-15 policy is
-# always satisfied, and the enrollment protects nothing.
+# `enroll-tpm` (pkgs/enroll-tpm) is systemd-cryptenroll with that policy
+# spelled out, behind two checks. Secure Boot has to be on. And PCR 15 must
+# not read all zeros on the running system: if it does, nothing extended it,
+# the zero-PCR-15 policy is always satisfied, and the enrollment protects
+# nothing. The zeros in the policy are the value, not a placeholder for the
+# one read: enrolled against the current value, the slot never unlocks,
+# which is what happened on P14E's first try.
+#
+# install-host creates the sbctl keys before installing, so the first boot
+# is signed already and `sbctl enroll-keys` is all that is left of the first
+# two lines.
 {
   config,
   options,
@@ -85,5 +91,10 @@ in {
     tctiEnvironment.enable = true;
   };
 
-  environment.systemPackages = [pkgs.sbctl];
+  environment.systemPackages = [
+    pkgs.sbctl
+    (pkgs.callPackage ../../../pkgs/enroll-tpm {
+      inherit (config.boot.initrd.luks.devices."nixos-root") device;
+    })
+  ];
 }
