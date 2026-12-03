@@ -120,6 +120,12 @@ in {
     layout = {
       gaps = 4;
       center-focused-column = "never";
+      # The wallpaper sits in the backdrop, behind the workspaces (see the
+      # wpaperd layer rule below). A workspace paints its own background
+      # over that, opaque by default, which left a flat colour everywhere
+      # but the overview.
+      background-color = "transparent";
+
       # Windows sharing a column start out as tabs; Mod+W stacks them.
       default-column-display = "tabbed";
       # One list for Mod+R and Mod+Shift+V, ending on the whole output, so
@@ -546,7 +552,8 @@ in {
       # The wallpaper goes into the backdrop, so it shows behind the
       # overview and between workspaces where there was a flat grey. It also
       # stops moving with the workspaces: they slide over one still image.
-      # wpaperd names its surfaces `wpaperd-<output>`.
+      # Needs `layout.background-color` transparent, or the workspaces
+      # cover it. wpaperd names its surfaces `wpaperd-<output>`.
       {
         matches = [{namespace = "^wpaperd-";}];
         place-within-backdrop = true;
