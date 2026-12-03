@@ -22,10 +22,6 @@
     swapSize = "20G";
   };
 
-  # The install used lanzaboote.autoGenerateKeys to get past the missing
-  # keys; it also implies allowUnsigned, so it went once the keys existed.
-  # A reinstall needs it back for that first nixos-install only.
-
   # The rest of Steam is in home-manager/apps/steam.nix.
   home-manager.users.${username}.steamFlatpak.extraArgs = ["-cef-disable-gpu"];
 

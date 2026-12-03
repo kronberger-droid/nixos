@@ -88,86 +88,22 @@ replaced.
 
 ## Switching over
 
-- [ ] Merge this branch, then build and flash the stick from it
-      (`hosts/recovery/INSTALL.md`, Stick). From that merge on, do not
-      `nixos-rebuild` the old install.
+- [ ] `nix build .#install-test -L` on intelNuc: the installer run in a VM
+      (`hosts/recovery/INSTALL.md`, Before). Go on only if it passes
+- [ ] Build and flash the stick from the same commit
+      (`hosts/recovery/INSTALL.md`, Stick)
 
-## Partition & install (on the live stick)
+## Install (on the live stick)
 
-The numbered steps are `hosts/recovery/INSTALL.md`; P14E's own parts are
-here. The commands below are written for nu, which is what the stick opens
-in, and install from a fresh clone instead of `/nixos-config`: that copy is
-on the read-only ISO and one line has to be edited.
+`hosts/recovery/INSTALL.md`, Install, with these two lines for steps 3 and 4:
 
-- [ ] Steps 1 and 2: network, `tailscale up`
-- [ ] `git clone https://github.com/kronberger-droid/nixos ~/nixos`, and
-      `grep ephemeral-root ~/nixos/hosts/P14E/configuration.nix` prints the
-      import. Without it the clone predates the tmpfs root
-- [ ] Step 3: `sudo disko --mode destroy,format,mount --flake /nixos-config#P14E`
-      and set the LUKS passphrase when asked. `findmnt -R /mnt` shows a
-      tmpfs at `/mnt`, ext4 at `/mnt/persist`, vfat at `/mnt/boot`
-- [ ] Put `/nix` and `/home` on the disk. disko mounts filesystems, not the
-      two binds, and without this the whole install goes into the tmpfs
-      and is gone at reboot:
-      ```nu
-      sudo mkdir -p /mnt/persist/nix /mnt/persist/home /mnt/nix /mnt/home
-      sudo mount --bind /mnt/persist/nix /mnt/nix
-      sudo mount --bind /mnt/persist/home /mnt/home
-      findmnt /mnt/nix          # SOURCE ends in [/nix], on /dev/mapper/pool-persist
-      ```
-- [ ] Steps 4 and 5: swap and the build directories, with the scratch
-      directory under `/mnt/persist`, since `/mnt` itself is RAM here:
-      ```nu
-      sudo swapon /dev/pool/swap
-      for d in ["/nix/var/nix/builds" "/tmp"] {
-        sudo mkdir -p $"/mnt/persist/scratch($d)" $d
-        sudo mount --bind $"/mnt/persist/scratch($d)" $d
-      }
-      sudo chmod 1777 /tmp
-      ```
-      The `chmod` matters here: the evaluation below runs as `nixos`, and
-      the fresh directory behind `/tmp` is root's.
-- [ ] Step 6: bring the identity back into `/mnt/persist`, not `/mnt/etc`.
-      Push the tarball from intelNuc (`scp P14E-identity.tgz nixos@<live-ip>:`),
-      then on the stick:
-      ```nu
-      sudo tar -C /mnt/persist -xzf ~/P14E-identity.tgz
-      sudo ls -l /mnt/persist/etc/ssh/ssh_host_ed25519_key   # 600 root:root
-      sudo cat /mnt/persist/etc/machine-id                   # 32 hex digits
-      ```
-      Before installing: agenix decrypts with this key, so without it the
-      first boot has none of its secrets and no login password. With no
-      tarball, at least `systemd-id128 new | sudo tee /mnt/persist/etc/machine-id`.
-- [ ] Let the install go through without Secure Boot keys (see Secure Boot
-      below). `git diff` shows the one added line:
-      ```nu
-      cd ~/nixos
-      sed -i 's|^  system.stateVersion|  boot.lanzaboote.autoGenerateKeys.enable = true;\n  system.stateVersion|' hosts/P14E/configuration.nix
-      ```
-- [ ] Step 7, in three parts. `nixos-install --flake` fails on this config
-      with "access to absolute path '/nix/store/...-source/.cargo' is
-      forbidden in pure eval mode": it evaluates with the store rooted at
-      `/mnt`, and the nushell build reads back a source tree it filtered
-      during that evaluation, which nix then looks for under the stick's
-      own `/nix/store`. So evaluate against the stick's store, build into
-      `/mnt`, and install the result:
-      ```nu
-      let drv = (nix eval --raw $"path:($env.HOME)/nixos#nixosConfigurations.P14E.config.system.build.toplevel.drvPath")
-      sudo nix copy --derivation --no-check-sigs --to "local?root=/mnt" $drv
-      let out = (sudo nix build --store /mnt --no-link --print-out-paths --max-jobs 1 --cores 8 --extra-substituters "auto?trusted=1" $"($drv)^out")
-      sudo nixos-install --system $out --no-root-passwd
-      ```
-      `path:` since root will not read a git checkout owned by `nixos`.
-      The install prints `chown: invalid user: 'root:root'` for every
-      persisted directory. Harmless: there is no `/etc/passwd` in the
-      chroot before userborn has run once, and the directories are root's
-      with the right mode already. It ends in `installation finished!`.
-- [ ] Step 8: drop the scratch space, and look before rebooting:
-      ```nu
-      sudo umount /nix/var/nix/builds /tmp
-      sudo rm -rf /mnt/persist/scratch
-      sudo ls /mnt/persist/nix/store | lines | length     # thousands, not a handful
-      ```
+```nu
+scp P14E-identity.tgz nixos@<live-ip>:                    # on intelNuc
+sudo install-host P14E --identity ~/P14E-identity.tgz     # on the stick
+```
+
+The tarball goes under `/mnt/persist`, which is where this host keeps `/etc`
+and `/var` state; the script knows that from the config.
 
 ## First boot
 
@@ -175,29 +111,17 @@ The first boot asks for the LUKS passphrase: nothing is enrolled in the TPM
 yet.
 
 - [ ] `df -hT / /nix /home /persist` says tmpfs for `/` and `pool-persist`
-      for the rest, and `sudo ls /run/secrets` has the secrets (the host
-      key was found under `/persist`)
-- [ ] `systemctl --failed` lists `home-manager-kronberger` and nothing
-      else. Expected on the empty home: the sandbox's vault mount made
-      `~/Documents/notes/general-vault/.obsidian` as root, and home-manager
-      cannot write into it. The restore puts the owner back
+      for the rest, `systemctl --failed` is empty, and `sudo ls /run/secrets`
+      has the secrets (the host key was found under `/persist`)
 - [ ] Restore home from the external disk (`$src` = the `P14E` directory
-      on it), as root so ownership survives. Mount it by hand, the
-      automounter is part of the home-manager session that did not start:
+      on it), as root so ownership survives. Over ssh mount it by hand,
+      udisks only answers a session at the machine:
       ```nu
       udisksctl mount -b /dev/sda1      # over ssh: sudo mount -o ro /dev/sda1 <dir>
       sudo tar -C /home --acls --xattrs -I zstd -xpf $"($src)/home.tar.zst"
-      ```
-- [ ] Bring the two casualties back, then log out and in:
-      ```nu
       sudo systemctl restart home-manager-kronberger
-      sudo systemctl reset-failed claude-sandbox-close-acl.service claude-sandbox-close-acl.path
-      sudo systemctl start claude-sandbox-close-acl.service claude-sandbox-close-acl.path
-      systemctl --failed
       ```
-      The second is the watcher that keeps the home closed to the sandbox
-      account: the restore fires it faster than systemd's start limit
-      allows, and it stays down until reset.
+      Then log out and in.
 - [ ] `git pull` in `~/Projects/nix/nixos` **before any rebuild**. The
       checkout came back from the backup, so it is the config from before
       the wipe, and a switch to that one does not boot this disk.
@@ -211,36 +135,11 @@ yet.
 Something that forgot its state after a reboot is missing from the lists in
 `ephemeral-root.nix`; the header there has the commands that find it.
 
-## Secure Boot + TPM2 (lanzaboote)
+## Secure Boot + TPM2
 
-The install goes through unsigned, and `generate-sb-keys.service` creates the
-keys on the first boot. They land in `/persist/var/lib/sbctl`. The order
-below matters: the TPM seals against PCR 7, the Secure Boot state.
-
-- [ ] Rebuild once from the pulled checkout, which does not have
-      `autoGenerateKeys`, so lanzaboote signs with the new keys. Then
-      `sudo sbctl verify`: the bootloader and every
-      `EFI/Linux/nixos-generation-*.efi` are signed. `EFI/nixos/kernel-*.efi`
-      stays unsigned and that is correct, the signed entry carries its hash
-- [ ] `systemctl reboot --firmware-setup`, put Secure Boot into Setup Mode
-- [ ] `sudo sbctl status` says Setup Mode enabled, then
-      `sudo sbctl enroll-keys -m`
-- [ ] Reboot into firmware setup, enable Secure Boot; `sbctl status` after
-      boot should say enabled, user mode
-- [ ] Check that unlocking is measured, before relying on it:
-      `systemd-analyze pcrs 15` must **not** be all zeros. If it is, stop
-      here and enroll nothing against PCR 15: the policy below would always
-      hold and protect nothing (`boot/secureboot-tpm.nix` has the why).
-      It was `31e8542e...` on this machine
-- [ ] Only now enroll, against Secure Boot state and an untouched PCR 15.
-      The zeros are the value, not a placeholder for the one just read:
-      the key is released while nothing has been unlocked yet. Enrolled
-      against the current value it never unlocks
-      ```nu
-      sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7+15:sha256=0000000000000000000000000000000000000000000000000000000000000000 /dev/disk/by-partlabel/disk-main-luks
-      ```
-- [ ] Reboot: no passphrase prompt. Keep the passphrase, it is the fallback
-      after firmware updates change PCR 7.
+`hosts/recovery/INSTALL.md`, Secure Boot + TPM2. PCR 15 read `31e8542e...`
+after boot on this machine, so the unlock is measured and `enroll-tpm` goes
+through.
 
 ## Hardware quirks
 

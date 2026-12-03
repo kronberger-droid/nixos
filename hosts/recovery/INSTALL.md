@@ -1,16 +1,34 @@
 # Installing a host from the recovery stick
 
 The steps every fresh install shares. Each host's own `INSTALL.md` covers
-what differs (partitioning, identity restore, hardware checks) and says where
-it slots in. The installed hosts run nu, and so does a terminal on the stick
-(`hosts/recovery/configuration.nix` hands every interactive bash to nu). The
-snippets here are sh: type `bash` first, which stays bash when started from
-nu.
+what differs (what to back up, the identity tarball, hardware checks) and
+says where it slots in. The installed hosts run nu, and so does a terminal on
+the stick (`hosts/recovery/configuration.nix` hands every interactive bash to
+nu), so the commands here are nu.
 
-Why the order matters: the stick has no disk of its own. Its `/`, the upper
-layer of `/nix/store` and `/tmp` are all tmpfs, so anything big that is not
-explicitly put on `/mnt` lands in RAM. On the intelNuc install that was an
-OOM kill, then "No space left on device" with a 1T disk mounted.
+The install itself is one command, `install-host` (`pkgs/install-host`). It
+exists since the stick has no disk of its own: its `/`, the upper layer of
+`/nix/store` and `/tmp` are all tmpfs, so anything big that is not explicitly
+put on the target lands in RAM. On the intelNuc install that was an OOM kill,
+then "No space left on device" with a 1T disk mounted. On P14E, with its
+tmpfs root, the steps to avoid that had grown to a page, and four of them
+went wrong by hand.
+
+## Before: test the installer
+
+`install-host` wipes a disk and runs a few times a year, which is how a
+script rots unnoticed. So before an install, on a workstation, from the
+commit the stick will be built from:
+
+```nu
+nix build .#install-test -L
+```
+
+That installs a small host onto a virtual disk with the same script, boots
+it, enrolls the TPM and boots again (`tests/install-host.nix` says what it
+checks and what it cannot). It is not part of `nix flake check`: it builds
+and boots a system, which is wasted on every other change. A failure here is
+a failure you did not have with the disk already wiped.
 
 ## Stick
 
@@ -26,58 +44,93 @@ sudo dd if=(glob result-recovery/iso/*.iso | first) of=/dev/sdX bs=4M status=pro
 ## Install
 
 1. [ ] Boot the stick, connect the network (`nmtui`), note the IP from `ip a`.
+       Secure Boot has to be off in the firmware, the stick is not signed.
 2. [ ] `sudo tailscale up` and open the login URL it prints. This puts the
        homeserver cache in reach, which holds the overlay builds (rio, niri,
        nushell) the public caches miss. Skipping it means compiling those
-       on the stick; steps 4 and 5 are what make that survivable. The node
-       is ephemeral and drops off the tailnet once the stick is gone. Check
-       the cache answers:
-       ```sh
+       on the stick. The node is ephemeral and drops off the tailnet once
+       the stick is gone. Check the cache answers:
+       ```nu
        curl -s http://100.92.46.97:5001/nix-cache-info
        ```
-3. [ ] Partition and mount under `/mnt`: the host's checklist says how
-       (disko, or by hand).
-4. [ ] Swap. A disko swap LV is created but not activated:
-       ```sh
-       sudo swapon /dev/pool/swap     # "read swap header failed": mkswap it first
-       swapon --show
+3. [ ] Get the host's identity tarball onto the stick (the host's checklist
+       says what is in it). The stick has no key another machine would
+       accept, so push it from there; the stick's sshd takes the workstation
+       keys on the `nixos` user:
+       ```nu
+       scp <host>-identity.tgz nixos@<live-ip>:
        ```
-       spectre (`hosts/spectre/configuration.nix`) declares a 16G
-       `/swapfile` instead. Create it now and it serves the install too;
-       NixOS adopts an existing one of the right size:
-       ```sh
-       sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile
-       sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+4. [ ] Install:
+       ```nu
+       sudo install-host <host> --identity ~/<host>-identity.tgz
        ```
-5. [ ] Put the build directories on the disk. Builds land in the stick's own
-       `/nix/var/nix/builds`, on the RAM-backed `/`, whatever `TMPDIR` says.
-       A bind mount holds whichever path Nix picks:
-       ```sh
-       for d in /nix/var/nix/builds /tmp; do
-         sudo mkdir -p "/mnt/scratch$d" "$d"
-         sudo mount --bind "/mnt/scratch$d" "$d"
-       done
-       sudo chmod 1777 /tmp                         # mkdir made it root-only
-       findmnt /nix/var/nix/builds; findmnt /tmp    # both on the target disk
-       ```
-6. [ ] Host-specific pre-install steps, e.g. restoring the host key, which
-       has to be in `/mnt/etc/ssh` before the first boot or agenix decrypts
-       nothing (`/mnt/persist/etc/ssh` on a host with a tmpfs root).
-7. [ ] Install:
-       ```sh
-       sudo nixos-install --flake /nixos-config#<host> --max-jobs 1 --cores 8 --no-root-passwd
-       ```
-       The host's `max-jobs`/`cores` only apply once it runs; the installer
-       defaults to every thread for every job. `--no-root-passwd` since
-       userborn only creates accounts at boot: the root password prompt at
-       the end fails with "cannot determine your username" otherwise, after
-       the install is already complete. Logins come from agenix, not root.
-8. [ ] Drop the scratch space, so it does not ship with the new root:
-       ```sh
-       sudo umount /nix/var/nix/builds /tmp
-       sudo rm -rf /mnt/scratch
-       ```
-       A swapfile from step 4 stays: it is the one the host declares.
+       It shows the disk and asks for the host name before wiping, then
+       for the new LUKS passphrase. After that it runs unattended:
+       partitioning from the host's disko layout, the bind mounts of a
+       tmpfs-root host, build space on the target disk, the identity,
+       Secure Boot keys, the build and `nixos-install`. It ends by counting
+       the store paths on the disk, and says so if the system is not there.
+
+       `--flake <dir>` installs from a checkout instead of the stick's
+       `/nixos-config`, for a fix made after the stick was flashed. Without
+       `--identity` the host gets a new host key, and no secrets until that
+       key is in `secrets/secrets.nix` and they are re-keyed.
+
+       If it fails, `/mnt` stays mounted to look around. `sudo umount -R /mnt`
+       before the next try.
+5. [ ] `reboot`, pull the stick. The first boot asks for the LUKS
+       passphrase.
+
+### By hand
+
+What `install-host` does, for a host without `boot/disk-layout.nix` or a day
+the script is the thing that is broken.
+
+- Partition and mount under `/mnt`, with disko
+  (`sudo disko --mode destroy,format,mount --flake /nixos-config#<host>`)
+  or by hand.
+- On a tmpfs-root host, bind `/nix` and `/home` from `/mnt/persist` before
+  anything is installed. disko mounts filesystems, not binds:
+  ```nu
+  sudo mkdir -p /mnt/persist/nix /mnt/persist/home /mnt/nix /mnt/home
+  sudo mount --bind /mnt/persist/nix /mnt/nix
+  sudo mount --bind /mnt/persist/home /mnt/home
+  ```
+- Swap, if disko did not turn it on: `sudo swapon /dev/pool/swap`. spectre
+  (`hosts/spectre/configuration.nix`) declares a 16G `/swapfile` instead;
+  create it now and NixOS adopts it:
+  ```nu
+  sudo fallocate -l 16G /mnt/swapfile; sudo chmod 600 /mnt/swapfile
+  sudo mkswap /mnt/swapfile; sudo swapon /mnt/swapfile
+  ```
+- Put the build directories on the disk. Builds land in the stick's own
+  `/nix/var/nix/builds`, on the RAM-backed `/`, whatever `TMPDIR` says. On a
+  tmpfs-root host the scratch directory goes under `/mnt/persist`:
+  ```nu
+  for d in ["/nix/var/nix/builds" "/tmp"] {
+    sudo mkdir -p $"/mnt/scratch($d)" $d
+    sudo mount --bind $"/mnt/scratch($d)" $d
+  }
+  sudo chmod 1777 /tmp      # mkdir made it root-only, and nix evaluates as you
+  ```
+- The host key into `/mnt/etc/ssh` (`/mnt/persist/etc/ssh` on a tmpfs root)
+  before the first boot, or agenix decrypts nothing.
+- Install in three parts. `nixos-install --flake` fails on the workstation
+  configs with "access to absolute path '/nix/store/...-source/.cargo' is
+  forbidden in pure eval mode": it evaluates with the store rooted at `/mnt`,
+  and the nushell build reads back a source tree it filtered during that
+  evaluation, which nix then looks for in the stick's own store.
+  ```nu
+  let drv = (nix eval --raw "path:/nixos-config#nixosConfigurations.<host>.config.system.build.toplevel.drvPath")
+  sudo nix copy --derivation --no-check-sigs --to "local?root=/mnt" $drv
+  let out = (sudo nix build --store /mnt --no-link --print-out-paths --max-jobs 1 --cores 8 --extra-substituters "auto?trusted=1" $"($drv)^out")
+  sudo nixos-install --system $out --no-root-passwd
+  ```
+  `--no-root-passwd` since userborn only creates accounts at boot: the root
+  password prompt at the end fails with "cannot determine your username"
+  otherwise, after the install is already complete.
+- Drop the scratch space, so it does not ship with the new system:
+  `sudo umount /nix/var/nix/builds /tmp`, then remove the directory.
 
 ## First boot
 
@@ -100,3 +153,26 @@ sudo dd if=(glob result-recovery/iso/*.iso | first) of=/dev/sdX bs=4M status=pro
 - If the `kronberger` login fails, check `systemctl status
   decrypt-user-password`: userborn creates the account from the hash it
   writes, and skips the account if it is missing.
+
+## Secure Boot + TPM2 (lanzaboote hosts)
+
+`install-host` made the Secure Boot keys before installing, so the boot
+files are signed from the first boot. What is left is telling the firmware
+and the TPM, in this order: the TPM seals against PCR 7, the Secure Boot
+state, and enrolled before Secure Boot is on it seals against the wrong one.
+
+- [ ] `sudo sbctl verify`: the bootloader and every
+      `EFI/Linux/nixos-generation-*.efi` are signed. `EFI/nixos/kernel-*.efi`
+      is listed as not signed and that is correct, the signed entry carries
+      its hash
+- [ ] `systemctl reboot --firmware-setup`, put Secure Boot into Setup Mode
+      ("reset to setup mode", "clear keys"), leave it off
+- [ ] `sudo sbctl status` says Setup Mode enabled, then
+      `sudo sbctl enroll-keys -m`. `-m` keeps Microsoft's keys, which some
+      firmware needs to boot at all
+- [ ] Reboot into firmware setup, enable Secure Boot; `sbctl status` after
+      boot says Secure Boot enabled
+- [ ] `sudo enroll-tpm`. It refuses with Secure Boot off, and when the
+      unlock is not being measured (`boot/secureboot-tpm.nix` has the why)
+- [ ] Reboot: no passphrase prompt. Keep the passphrase, it is the fallback
+      after firmware updates change PCR 7
