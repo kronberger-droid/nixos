@@ -12,27 +12,77 @@ nu as well; its commands here are sh, so type `bash` there first (see
 
 ## Before wiping (on the old P14E, nu)
 
-The reinstall destroys `/home`. Nothing below is optional.
+The reinstall destroys the whole disk, `/home` included. Nothing below is
+optional, and each step ends in a check: a backup that was never read back
+is a hope.
 
-- [ ] All of home to the external disk (`$dst` = its mount point), then
-      open a few files from the copy:
+`$dst` is a directory on the external disk, `let dst = "/run/media/kronberger/<label>/P14E"`.
+The disk has to carry a Linux filesystem (ext4, btrfs): on exFAT or NTFS
+rsync cannot store owners, modes or symlinks, and the restore comes back
+broken.
+
+- [ ] Close what writes to home while it is copied: browser, Steam, Zotero,
+      Obsidian, and `systemctl --user stop syncthing`
+- [ ] Unpushed work, so that it also exists somewhere that is not this
+      backup. Lists every repo with commits no remote has:
       ```nu
-      rsync -aHAX --info=progress2 --exclude .cache --exclude target --exclude node_modules /home/kronberger $"($dst)/"
-      sudo rsync -aHAX /home/claude $"($dst)/"
+      glob ~/Projects/**/.git --depth 4 | path dirname | each {|r|
+        let n = (git -C $r log --branches --not --remotes --oneline | lines | length)
+        if $n > 0 { {repo: $r, unpushed: $n} }
+      }
       ```
-- [ ] Machine identity, to intelNuc as well as the external disk, since the
-      host key decrypts every agenix secret:
+      Push those, or accept that the rsync below is their only copy.
+- [ ] Both homes. `.cache` and build output are left out, everything else
+      comes along, Steam library and flatpak app data (`~/.var`) included:
+      ```nu
+      mkdir $dst
+      sudo rsync -aHAX --info=progress2 --exclude .cache --exclude target --exclude node_modules /home/kronberger /home/claude $"($dst)/"
+      ```
+      As root, since it reads both accounts and keeps their owners.
+- [ ] Check the copy. The dry run lists what a second pass would still
+      transfer, which should be nothing but files that changed meanwhile:
+      ```nu
+      sudo rsync -aHAXn --itemize-changes --exclude .cache --exclude target --exclude node_modules /home/kronberger /home/claude $"($dst)/" | lines | length
+      du -sh $"($dst)/kronberger" $"($dst)/claude"
+      ```
+      Then open a handful of files from `$dst` itself: a note from the
+      vault, a photo, a PDF from Zotero.
+- [ ] The keys that are a pain to lose, checked by name on the copy:
+      ```nu
+      ls -a $"($dst)/kronberger/.ssh" | get name
+      ls $"($dst)/kronberger/.local/state/syncthing" | where name =~ 'pem' | get name
+      ```
+      `~/.ssh/id_ed25519` is in `modules/shared/ssh-keys.nix` and on
+      GitHub, the Syncthing `cert.pem`/`key.pem` are the device ID in
+      `modules/shared/syncthing-devices.nix`.
+- [ ] Machine identity. Not in home, so the rsync above does not have it,
+      and the host key decrypts every agenix secret, the login password
+      among them:
       ```nu
       let tmp = (mktemp -d)
       sudo tar -C / -czf $"($tmp)/P14E-identity.tgz" etc/ssh etc/machine-id var/lib/tailscale var/lib/iwd var/lib/bluetooth
+      sudo chown kronberger $"($tmp)/P14E-identity.tgz"
+      cp $"($tmp)/P14E-identity.tgz" $"($dst)/"
       scp $"($tmp)/P14E-identity.tgz" intelNuc:
-      ssh intelNuc "tar -tzf P14E-identity.tgz | lines"
+      ssh intelNuc "tar -tzf P14E-identity.tgz | lines" | where $it =~ 'ssh_host_ed25519_key$'
       ```
+      The last line has to print `etc/ssh/ssh_host_ed25519_key`. Two
+      copies on purpose: intelNuc is the one the install pulls from, the
+      disk is for when intelNuc is not reachable.
       The host key is P14E's recipient in `secrets/secrets.nix`,
       `/var/lib/tailscale` the tailnet IP in
       `modules/shared/syncthing-devices.nix`. iwd and bluetooth are
       convenience: wifi is up at first boot and nothing needs re-pairing.
-      The Secure Boot keys are not saved, the new install generates its own.
+- [ ] `sync`, then unmount the disk and unplug it before the stick goes in,
+      so disko cannot be pointed at it by mistake
+
+Not backed up, on purpose: the Secure Boot keys (`/var/lib/sbctl`) and the
+TPM slot, which the new install makes again; system flatpaks, which the
+config reinstalls; and the NetworkManager profiles in `/etc`, which iwd
+replaced.
+
+## Switching over
+
 - [ ] Merge this branch, then build and flash the stick from it
       (`hosts/recovery/INSTALL.md`, Stick). From that merge on, do not
       `nixos-rebuild` the old install.
