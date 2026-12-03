@@ -67,7 +67,7 @@ whatever the disk is formatted as.
       sudo chown kronberger $"($tmp)/P14E-identity.tgz"
       cp $"($tmp)/P14E-identity.tgz" $"($dst)/"
       scp $"($tmp)/P14E-identity.tgz" intelNuc:
-      ssh intelNuc "tar -tzf P14E-identity.tgz | lines" | where $it =~ 'ssh_host_ed25519_key$'
+      ssh intelNuc "tar -tzf P14E-identity.tgz" | lines | where $it =~ 'ssh_host_ed25519_key$'
       ```
       The last line has to print `etc/ssh/ssh_host_ed25519_key`. Two
       copies on purpose: intelNuc is the one the install pulls from, the
