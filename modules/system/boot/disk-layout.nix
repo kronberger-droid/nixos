@@ -31,11 +31,15 @@
 # and the TPM enrollment steps apply unchanged.
 #
 # Install, from the recovery stick:
-#   disko --mode destroy,format,mount --flake /nixos-config#<host>
-#   nixos-install --flake /nixos-config#<host>
-# disko asks for the LUKS passphrase. It only ever runs when called like
+#   sudo install-host <host>
+# which runs disko and everything after it (pkgs/install-host), and asks for
+# the LUKS passphrase on the way. disko only ever runs when called like
 # this; nixos-rebuild never repartitions, and editing this file does nothing
 # to a disk that is already formatted.
+#
+# `system.build.installFacts` at the bottom is what that script reads: the
+# few things about this host an installer has to know, taken from the
+# evaluated config so that the two cannot drift apart.
 #
 # This sits on top of the host's hardware-configuration.nix, which stays a
 # generated file. Regenerate it with
@@ -46,9 +50,24 @@
   lib,
   config,
   inputs,
+  pkgs,
   ...
 }: let
   cfg = config.disk-layout;
+
+  # Binds the installer has to make by hand under /mnt, since disko mounts
+  # filesystems only: /nix and /home on a tmpfs root. `nofail` ones are
+  # conveniences of the running system (the sandbox's vault view), not
+  # something an install writes through. Parents first.
+  binds =
+    lib.sort (a: b: lib.stringLength a.target < lib.stringLength b.target)
+    (lib.mapAttrsToList (_: fs: {
+        source = fs.device;
+        target = fs.mountPoint;
+      })
+      (lib.filterAttrs
+        (_: fs: lib.elem "bind" fs.options && !(lib.elem "nofail" fs.options))
+        config.fileSystems));
 in {
   imports = [inputs.disko.nixosModules.disko];
 
@@ -75,6 +94,27 @@ in {
       '';
     };
   };
+
+  config.system.build.installFacts = pkgs.writeText "install-facts-${config.networking.hostName}.json" (builtins.toJSON {
+    host = config.networking.hostName;
+    disk = cfg.device;
+    # Wipes, formats and mounts under /mnt. A store path, so building the
+    # facts builds the script and its partitioning tools with it.
+    diskoScript = "${config.system.build.destroyFormatMount}/bin/disko-destroy-format-mount";
+    inherit binds;
+    swap = map (s: s.device) config.swapDevices;
+    # Where /etc and /var of the installed system are on the target disk:
+    # the host key, machine-id and service state go under this.
+    stateRoot =
+      if cfg.ephemeralRoot
+      then "/persist"
+      else "";
+    # null without lanzaboote, and then no Secure Boot keys are made.
+    pkiBundle =
+      if config.boot.lanzaboote.enable or false
+      then config.boot.lanzaboote.pkiBundle
+      else null;
+  });
 
   config.disko.devices = {
     # mode=755: a tmpfs defaults to 1777, and sshd refuses a world-writable

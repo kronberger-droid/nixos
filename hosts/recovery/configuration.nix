@@ -179,7 +179,11 @@
     tpm2-tools
     tpm2-tss
 
-    # Partitions a disk from the flake on this stick:
+    # The installer for a host of this flake, disko included:
+    #   sudo install-host <host> --identity <tarball>
+    (pkgs.callPackage ../../pkgs/install-host {})
+
+    # disko alone, to partition a disk from the flake on this stick by hand:
     #   disko --mode destroy,format,mount --flake /nixos-config#<host>
     # Taken from the flake input rather than nixpkgs, so the CLI and the
     # module schema in /nixos-config are always the same disko.
