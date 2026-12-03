@@ -968,11 +968,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795650421,
-        "narHash": "sha256-NwNVhEuv/8ZVmpVvlInRjCEe6bdxPsYGQFpJqGI/V+4=",
+        "lastModified": 1796255006,
+        "narHash": "sha256-WDqhxjLUaJT7K7IYn1V5Nvq1yC+YVMC72OMUjxd3Xdw=",
         "owner": "kronberger-droid",
         "repo": "sieb",
-        "rev": "311c568f53e375eeae1cbee2741d1003d4ae98d7",
+        "rev": "0a228edeb7726f4ad4e55e714b975ef7fa3319e6",
         "type": "github"
       },
       "original": {
