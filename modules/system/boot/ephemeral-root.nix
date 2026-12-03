@@ -129,6 +129,9 @@ in {
       "/var/lib/tlp"
       # The PIA region list and the port forward it last negotiated.
       "/var/lib/pia-vpn"
+      # The user and session tuigreet's --remember offers at the next login.
+      # Owned by the greeter, which nixpkgs' tmpfiles rule sets every boot.
+      "/var/cache/tuigreet"
       # DynamicUser services keep their state here; systemd insists on 0700.
       {
         directory = "/var/lib/private";
