@@ -150,6 +150,14 @@ in {
   # ESP does not fill up between weekly GCs.
   boot.systemd-boot-defaults.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
+  # Not the default 20. This box takes a deploy for every flake update, so
+  # its generations rarely share a kernel and initrd, and each distinct pair
+  # is a separate ~60M on the ESP. On 2026-12-03 a deploy died in the boot
+  # loader install with ENOSPC and was rolled back. The installer deletes
+  # what is over the limit before it writes, so a lower limit also frees the
+  # space on the deploy that brings it. deploy-rs rolls back to the
+  # generation before, which five cover with room to spare.
+  boot.loader.systemd-boot.configurationLimit = 5;
 
   # The generated hardware config ties Intel microcode updates to this flag
   # (`updateMicrocode = mkDefault enableRedistributableFirmware`), and only
