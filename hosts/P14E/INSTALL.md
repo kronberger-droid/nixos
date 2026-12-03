@@ -17,9 +17,11 @@ optional, and each step ends in a check: a backup that was never read back
 is a hope.
 
 `$dst` is a directory on the external disk, `let dst = "/run/media/kronberger/<label>/P14E"`.
-The disk has to carry a Linux filesystem (ext4, btrfs): on exFAT or NTFS
-rsync cannot store owners, modes or symlinks, and the restore comes back
-broken.
+The backup is one tar archive, not a file tree: the disk is not a Linux
+filesystem (`findmnt` says `fuseblk`, so NTFS through FUSE), where rsync
+failed on the first hard link ("Operation not permitted") and does not
+keep owners and modes. Inside an archive they all survive,
+whatever the disk is formatted as.
 
 - [ ] Close what writes to home while it is copied: browser, Steam, Zotero,
       Obsidian, and `systemctl --user stop syncthing`
@@ -31,31 +33,32 @@ broken.
         if $n > 0 { {repo: $r, unpushed: $n} }
       }
       ```
-      Push those, or accept that the rsync below is their only copy.
-- [ ] Both homes. `.cache` and build output are left out, everything else
-      comes along, Steam library and flatpak app data (`~/.var`) included:
+      Push those, or accept that the archive below is their only copy.
+- [ ] Both homes. Caches and build output are left out (`.cargo/build` is
+      where cargo's target directory points on these accounts, the registry
+      is downloaded crate sources), everything else comes along, Steam
+      library and flatpak app data (`~/.var`) included:
       ```nu
       mkdir $dst
-      sudo rsync -aHAX --info=progress2 --exclude .cache --exclude target --exclude node_modules /home/kronberger /home/claude $"($dst)/"
+      sudo tar -C /home --acls --xattrs -I 'zstd -T0' --exclude=.cache --exclude=target --exclude=node_modules --exclude=.cargo/build --exclude=.cargo/registry -cf $"($dst)/home.tar.zst" kronberger claude
       ```
-      As root, since it reads both accounts and keeps their owners.
-- [ ] Check the copy. The dry run lists what a second pass would still
-      transfer, which should be nothing but files that changed meanwhile:
+      As root, since it reads both accounts and records their owners.
+- [ ] Check the archive: it reads back whole, has a plausible size, and
+      gives up a file:
       ```nu
-      sudo rsync -aHAXn --itemize-changes --exclude .cache --exclude target --exclude node_modules /home/kronberger /home/claude $"($dst)/" | lines | length
-      du -sh $"($dst)/kronberger" $"($dst)/claude"
+      zstd -t $"($dst)/home.tar.zst"
+      ls $"($dst)/home.tar.zst" | get size
+      tar -I zstd -tf $"($dst)/home.tar.zst" | lines | length
+      tar -I zstd -xOf $"($dst)/home.tar.zst" kronberger/.ssh/id_ed25519.pub
       ```
-      Then open a handful of files from `$dst` itself: a note from the
-      vault, a photo, a PDF from Zotero.
-- [ ] The keys that are a pain to lose, checked by name on the copy:
+- [ ] The keys that are a pain to lose, checked by name in the archive:
       ```nu
-      ls -a $"($dst)/kronberger/.ssh" | get name
-      ls $"($dst)/kronberger/.local/state/syncthing" | where name =~ 'pem' | get name
+      tar -I zstd -tf $"($dst)/home.tar.zst" | lines | where $it =~ '^kronberger/(\.ssh/id_|\.local/state/syncthing/.*pem)'
       ```
       `~/.ssh/id_ed25519` is in `modules/shared/ssh-keys.nix` and on
       GitHub, the Syncthing `cert.pem`/`key.pem` are the device ID in
       `modules/shared/syncthing-devices.nix`.
-- [ ] Machine identity. Not in home, so the rsync above does not have it,
+- [ ] Machine identity. Not in home, so the archive above does not have it,
       and the host key decrypts every agenix secret, the login password
       among them:
       ```nu
@@ -133,9 +136,9 @@ yet.
 - [ ] `findmnt /` says tmpfs; `findmnt /nix /home` both on `pool-persist`
 - [ ] `systemctl --failed` is empty, and `ls -l /run/secrets` has the
       secrets (the host key was found under `/persist`)
-- [ ] Restore home from the external disk, as root so ownership survives:
-      `sudo rsync -aHAX $"($src)/kronberger/" /home/kronberger/`, the same
-      for `claude`, then log out and in
+- [ ] Restore home from the external disk (`$src` = the `P14E` directory
+      on it), as root so ownership survives, then log out and in:
+      `sudo tar -C /home --acls --xattrs -I zstd -xpf $"($src)/home.tar.zst"`
 - [ ] Reboot once and check what the wipe took. `tailscale status` is the
       same node, wifi reconnects on its own, `journalctl -b -1` shows the
       boot before, `id kronberger` is still 1000
