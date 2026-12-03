@@ -57,6 +57,7 @@ sudo dd if=(glob result-recovery/iso/*.iso | first) of=/dev/sdX bs=4M status=pro
          sudo mkdir -p "/mnt/scratch$d" "$d"
          sudo mount --bind "/mnt/scratch$d" "$d"
        done
+       sudo chmod 1777 /tmp                         # mkdir made it root-only
        findmnt /nix/var/nix/builds; findmnt /tmp    # both on the target disk
        ```
 6. [ ] Host-specific pre-install steps, e.g. restoring the host key, which
