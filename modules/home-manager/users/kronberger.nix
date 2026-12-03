@@ -17,7 +17,12 @@ in {
     };
     useGlobalPkgs = true;
     useUserPackages = true;
-    backupFileExtension = "backup-$(date +%Y%m%d-%H%M%S)";
+    # A fixed name that is overwritten. The dated one this replaces never
+    # worked: the value goes into the unit as an Environment= line, where
+    # nothing runs `$(date)` and systemd expands the `%` specifiers, so the
+    # backup was called `...backup-$(date +/nix/store/...)`.
+    backupFileExtension = "hm-backup";
+    overwriteBackup = true;
     users.${username} = {
       imports = [
         ../.
