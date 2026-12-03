@@ -1,4 +1,8 @@
-{pkgs, ...}: {
+{
+  inputs,
+  pkgs,
+  ...
+}: {
   # SCX (sched-ext) userspace scheduler for improved desktop responsiveness.
   # Requires kernel 6.12+ with sched_ext (currently on 6.18).
   #
@@ -14,7 +18,15 @@
     enable = true;
     # The module defaults to scx.rustscheds, which carries scx_bpfland and is
     # a fraction of scx.full's closure.
-    schedsPackages = [pkgs.scx.rustscheds];
+    #
+    # Taken from the nixpkgs-scx pin, which is the last rev on scx 1.1.4, since
+    # scx_bpfland 1.1.5 panics the kernel on 6.18. See that input in flake.nix
+    # for the story and for when to go back to `pkgs.scx.rustscheds`. Only the
+    # schedulers are pinned: scx_loader stays on nixpkgs' version, and 1.1.4
+    # takes the `-m auto` it passes.
+    schedsPackages = [
+      (import inputs.nixpkgs-scx {inherit (pkgs.stdenv.hostPlatform) system;}).scx.rustscheds
+    ];
     # scx_bpfland targets the same interactive workloads scx_lavd did, but
     # with a much smaller design: no autopilot, topology or power-mode
     # machinery, and all policy in BPF with Rust only handling CLI and stats.

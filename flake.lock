@@ -645,6 +645,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-scx": {
+      "locked": {
+        "lastModified": 1795911899,
+        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "type": "github"
+      }
+    },
     "nixpkgs-zotero": {
       "locked": {
         "lastModified": 1790578696,
@@ -891,6 +907,7 @@
         "nixpak": "nixpak",
         "nixpkgs": "nixpkgs_3",
         "nixpkgs-mcp": "nixpkgs-mcp",
+        "nixpkgs-scx": "nixpkgs-scx",
         "nixpkgs-zotero": "nixpkgs-zotero",
         "nu-scripts": "nu-scripts",
         "nushell-src": "nushell-src",

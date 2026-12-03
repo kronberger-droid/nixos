@@ -19,6 +19,15 @@
     # Pin zotero-mcp's python set to the last rev on mcp 1.x. Drop this input
     # and the overlay entry once unstable's fastmcp evaluates again.
     nixpkgs-mcp.url = "github:NixOS/nixpkgs/02c087f3fe673c9e317f206a627cb6b910336dbe";
+    # scx 1.1.5 rewrote scx_bpfland on top of the new EDQ library, and on 6.18
+    # that scheduler faults inside its own BPF code (`scx_edq_insert`, from
+    # `bpfland_enqueue` in IRQ context), which panics the kernel instead of
+    # getting the scheduler ejected. It took intelNuc down twice on
+    # 2026-12-03, each time when a switch swapped the running 1.1.4 for 1.1.5.
+    # Upstream: sched-ext/scx#4027. Pin the schedulers to the last rev on
+    # 1.1.4, see modules/system/hardware/scx-schedulers.nix. Drop this input
+    # and the override there once a release after 1.1.5 fixes bpfland on 6.18.
+    nixpkgs-scx.url = "github:NixOS/nixpkgs/e713fda5ec9fad59317d86214b1ee646a11896ea";
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
