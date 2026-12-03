@@ -225,16 +225,16 @@
     # own nixpkgs. See modules/shared/nushell-overlay.nix for why that beats
     # taking the flake.
     #
-    # Temporarily on my fork's `daily`: upstream main plus what is not merged
-    # there yet. Each piece leaves the branch as it lands upstream; go back
-    # to `github:nushell/nushell` once it is empty.
-    # - reedline repointed at the frame painter v2 branch and the
-    #   `frame-painter` experimental option that turns it on, to daily-drive
-    #   it. `NU_EXPERIMENTAL_OPTIONS` in desktop.nix sets the option.
+    # Temporarily on my fork's `main`: upstream main plus what is not merged
+    # there yet. Go back to `github:nushell/nushell` once that lands.
     # - the `gstat` plugin keeping its repository open, `--exact-tag`, and no
-    #   hash check on every object read (branches `gstat-*` on the fork).
+    #   hash check on every object read. prompt.nu calls `gstat --exact-tag`,
+    #   which upstream's plugin does not know, so the prompt module would
+    #   fail to parse there.
+    # The frame painter that `daily` carried before is upstream and on by
+    # default since nushell#19721.
     nushell-src = {
-      url = "github:kronberger-droid/nushell/daily";
+      url = "github:kronberger-droid/nushell/main";
       flake = false;
     };
     # Builds nushell-src in the nushell overlay, with the dependencies in a

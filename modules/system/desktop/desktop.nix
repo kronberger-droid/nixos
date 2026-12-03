@@ -32,14 +32,6 @@
   # in the PAM environment, which greetd's niri-session inherits.
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
 
-  # Turns on reedline's frame painter in the nushell build from
-  # `daily` (see the nushell-src input), through nushell's experimental
-  # option of the same name. nushell reads the variable at startup, before
-  # any config file, so `$env` in env.nu is too late; PAM's environment is
-  # not. Desktops only, so a shell over ssh on the homeserver keeps the
-  # streaming painter.
-  environment.sessionVariables.NU_EXPERIMENTAL_OPTIONS = "frame-painter";
-
   # veila (modules/home-manager/desktop/veila.nix) authenticates against a
   # service named after itself and falls back to system-auth, which NixOS does
   # not have, so without this entry no password would ever unlock it.
