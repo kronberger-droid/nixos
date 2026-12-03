@@ -126,8 +126,6 @@ in {
       # but the overview.
       background-color = "transparent";
 
-      # Windows sharing a column start out as tabs; Mod+W stacks them.
-      default-column-display = "tabbed";
       # One list for Mod+R and Mod+Shift+V, ending on the whole output, so
       # cycling either way can also fill the screen.
       preset-column-widths = presets;
