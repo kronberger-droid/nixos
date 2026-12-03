@@ -278,6 +278,10 @@ in {
         "${primary.home}/Documents" = owned;
         "${primary.home}/Documents/notes" = owned;
         ${vaultSrc} = owned;
+        # Source of the read-only mount further down, made by root the same
+        # way on a home with no vault yet. home-manager links snippets into
+        # it and failed on the first boot of a fresh install.
+        "${vaultSrc}/.obsidian" = owned;
       };
 
       # A bind mount resolves permissions on the vault's own inodes, never on
@@ -425,7 +429,17 @@ in {
         description = "Close the primary home to the Claude Code sandbox user outside the project trees";
         wantedBy = ["multi-user.target"];
         after = ["claude-sandbox-read-acl.service"];
-        serviceConfig.Type = "oneshot";
+        # A restore or a large copy into the home fires the path unit a few
+        # times a second. At the default limit (5 starts in 10s) the service
+        # failed, took the path unit with it, and the home stayed open until
+        # somebody ran reset-failed. So no limit, and a pause after each
+        # pass instead: the path unit waits for the service to finish, thus
+        # at most one pass a second, and the pass itself is not delayed.
+        unitConfig.StartLimitIntervalSec = 0;
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStartPost = "${pkgs.coreutils}/bin/sleep 1";
+        };
         path = [pkgs.acl pkgs.findutils pkgs.gnugrep];
         script = ''
           close() {
