@@ -15,7 +15,10 @@
       # With TPM auto-unlock, an editable cmdline (init=/bin/sh) is root on
       # the decrypted disk, which is the one thing Secure Boot exists to stop.
       editor = false;
-      configurationLimit = lib.mkDefault 20;
+      # Each generation with its own kernel and initrd is another ~60M on
+      # the ESP, 1G on the disko hosts. Twenty of those do not fit, which is
+      # how the homeserver's deploy died on ENOSPC; ten stay under 600M.
+      configurationLimit = lib.mkDefault 10;
     };
     # The default 5s on the menu, on every boot, is four too many.
     timeout = 1;

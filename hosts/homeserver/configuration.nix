@@ -150,7 +150,7 @@ in {
   # ESP does not fill up between weekly GCs.
   boot.systemd-boot-defaults.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
-  # Not the default 20. This box takes a deploy for every flake update, so
+  # Not the default 10. This box takes a deploy for every flake update, so
   # its generations rarely share a kernel and initrd, and each distinct pair
   # is a separate ~60M on the ESP. On 2026-12-03 a deploy died in the boot
   # loader install with ENOSPC and was rolled back. The installer deletes
