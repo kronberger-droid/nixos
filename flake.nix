@@ -702,8 +702,17 @@
 
     # Build images
     # nix build .#recovery    — USB ISO
+    #
+    # nix build .#install-test — `install-host` in a VM: a full install onto
+    # a virtual disk, a boot of the result and the TPM enrollment. Not a
+    # check, since it builds and boots a system for a script that runs a few
+    # times a year. Run it before an install (hosts/recovery/INSTALL.md).
     packages.${x86System} = {
       recovery = self.nixosConfigurations.recovery.config.system.build.isoImage;
+      install-test = import ./tests/install-host.nix {
+        inherit inputs;
+        pkgs = nixpkgs.legacyPackages.${x86System};
+      };
     };
 
     nixosConfigurations.recovery = nixpkgs.lib.nixosSystem {
