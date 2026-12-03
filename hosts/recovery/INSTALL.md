@@ -42,7 +42,7 @@ sudo dd if=(glob result-recovery/iso/*.iso | first) of=/dev/sdX bs=4M status=pro
        sudo swapon /dev/pool/swap     # "read swap header failed": mkswap it first
        swapon --show
        ```
-       The laptops (`profiles/secureboot-laptop.nix`) declare a 16G
+       spectre (`hosts/spectre/configuration.nix`) declares a 16G
        `/swapfile` instead. Create it now and it serves the install too;
        NixOS adopts an existing one of the right size:
        ```sh
@@ -61,7 +61,7 @@ sudo dd if=(glob result-recovery/iso/*.iso | first) of=/dev/sdX bs=4M status=pro
        ```
 6. [ ] Host-specific pre-install steps, e.g. restoring the host key, which
        has to be in `/mnt/etc/ssh` before the first boot or agenix decrypts
-       nothing.
+       nothing (`/mnt/persist/etc/ssh` on a host with a tmpfs root).
 7. [ ] Install:
        ```sh
        sudo nixos-install --flake /nixos-config#<host> --max-jobs 1 --cores 8 --no-root-passwd

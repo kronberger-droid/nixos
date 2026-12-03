@@ -17,21 +17,6 @@
   boot.kernelModules = ["kvm-intel"];
   boot.extraModulePackages = [];
 
-  fileSystems."/" = {
-    device = "/dev/mapper/nixos-root";
-    fsType = "ext4";
-  };
-
-  boot.initrd.luks.devices."nixos-root".device = "/dev/disk/by-uuid/746f424e-a6e3-48c6-be5c-6e1a22f2185b";
-
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/8633-5382";
-    fsType = "vfat";
-    options = ["fmask=0022" "dmask=0022"];
-  };
-
-  swapDevices = [];
-
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 }

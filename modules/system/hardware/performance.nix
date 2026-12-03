@@ -5,7 +5,7 @@
 }: {
   # Zram configuration for better memory management. 50% everywhere: with
   # the high swappiness below, a small zram fills early and the rest spills
-  # to the disk swap behind it (intelNuc's 20G LV, the laptops' swapfile).
+  # to the disk swap behind it (the 20G LV of boot/disk-layout.nix, spectre's swapfile).
   zramSwap = {
     enable = true;
     algorithm = "zstd";

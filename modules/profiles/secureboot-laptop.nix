@@ -1,7 +1,8 @@
 # Everything spectre and P14E share beyond common.nix: lanzaboote Secure
 # Boot with TPM-unlocked LUKS (system/boot/secureboot-tpm.nix, which intelNuc
-# imports too), the laptop peripherals (LED and IIO access, printing, QMK), a
-# 16 GB swapfile for hibernation, and the smaller journal.
+# imports too), the laptop peripherals (LED and IIO access, printing, QMK), and
+# the smaller journal. Swap is per host: spectre keeps a swapfile, P14E has
+# the swap LV of boot/disk-layout.nix.
 # The two host files used to carry ~110 identical lines of this and had
 # already started to drift (one had the boot editor fixed, one did not).
 # Per-host: the resume device and offset, camera module, cores, and any
@@ -54,13 +55,6 @@
       "watchdog"
     ];
   };
-
-  swapDevices = [
-    {
-      device = "/swapfile";
-      size = 16 * 1024;
-    }
-  ];
 
   # brightnessctl comes from power-management.nix with the other laptop tools.
   environment.systemPackages = [pkgs.dmidecode];

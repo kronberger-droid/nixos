@@ -10,7 +10,18 @@ _: {
     ../../modules/system/hardware/scx-schedulers.nix
     ../../modules/profiles/vpn-workstation.nix
     ../../modules/system/hardware/droidcam.nix
+    ../../modules/system/boot/disk-layout.nix
+    ../../modules/system/boot/ephemeral-root.nix
   ];
+
+  # Filesystems, swap, the LUKS entry and boot.resumeDevice come out of this.
+  # / is a tmpfs: ephemeral-root.nix says what survives a reboot. This config
+  # only boots on a disk disko formatted that way (INSTALL.md).
+  disk-layout = {
+    device = "/dev/disk/by-id/nvme-SAMSUNG_MZVL2512HCJQ-00B00_S675NL0W240018";
+    # 16G of RAM, same reasoning as intelNuc.
+    swapSize = "20G";
+  };
 
   # P14E specifics on top of the shared laptop profile. Not a ThinkPad despite
   # the name: DMI reports Intel Client Systems, board CM11EBV716W, which with
@@ -28,16 +39,9 @@ _: {
     # list tiny. "0" forces the lowest UEFI text mode (80x25) for larger text.
     # Lanzaboote reads this value into loader.conf even with systemd-boot off.
     loader.systemd-boot.consoleMode = "0";
-    # Hibernation resume target. The swapfile lives on the LUKS-backed root
-    # fs, so resume happens from the unlocked mapper device plus the file's
-    # first physical block (from `filefrag -v /swapfile`). If the swapfile is
-    # ever recreated (resize, reinstall) this offset must be recomputed.
-    # NB: hibernation is only *available* when no process holds secret memory;
-    # Electron/Chromium apps do, which disables it kernel-wide while they run.
-    resumeDevice = "/dev/mapper/nixos-root";
-    # secretmem.enable=0 comes from power-management.nix, which adds it on
-    # every host that can hibernate.
-    kernelParams = ["resume_offset=68904960"];
+    # Hibernation resumes from the swap LV, which disk-layout.nix names as
+    # boot.resumeDevice. secretmem.enable=0 comes from power-management.nix,
+    # which adds it on every host that can hibernate.
   };
 
   # Steam runs as an X11 client through xwayland-satellite, which hands it no

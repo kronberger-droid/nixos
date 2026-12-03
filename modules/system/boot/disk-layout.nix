@@ -6,6 +6,15 @@
 #       swap   fixed size, the hibernation resume device
 #       root   ext4, everything that is left
 #
+# With `ephemeralRoot` (set by boot/ephemeral-root.nix, not by hand) the last
+# LV is called "persist" and mounted at /persist, and / is a tmpfs:
+#
+#       swap     as above
+#       persist  ext4, holds /nix, /home and the state that module lists
+#
+# One volume for all three instead of an LV each, so nothing has to guess
+# how the disk splits between the store and home.
+#
 # Nothing here depends on the size of the disk, and nothing is mounted by
 # UUID: disko derives the fileSystems, swapDevices and initrd LUKS entries
 # from partition labels and LV names, all of which are known before the disk
@@ -14,7 +23,7 @@
 # after partitioning.
 #
 # LVM sits inside LUKS for the sake of swap. A swapfile on the root fs (what
-# spectre and P14E do) needs a resume_offset, which only exists once the file
+# spectre does) needs a resume_offset, which only exists once the file
 # does; a second LUKS partition would need its own unlock. An LV has a stable
 # name, /dev/pool/swap, behind the one passphrase.
 #
@@ -56,9 +65,28 @@ in {
       example = "20G";
       description = "Size of the swap LV. At least RAM, or hibernation fails when memory is full.";
     };
+    ephemeralRoot = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Mount / as a tmpfs and the big LV at /persist. Set by importing
+        boot/ephemeral-root.nix, which also declares what is kept; on its
+        own this leaves a system with no /nix.
+      '';
+    };
   };
 
   config.disko.devices = {
+    # mode=755: a tmpfs defaults to 1777, and sshd refuses a world-writable
+    # /. The size caps stray writes, it is not reserved: an empty tmpfs
+    # costs no RAM. /tmp is its own tmpfs (hardware/performance.nix).
+    nodev = lib.mkIf cfg.ephemeralRoot {
+      "/" = {
+        fsType = "tmpfs";
+        mountOptions = ["size=2G" "mode=755"];
+      };
+    };
+
     disk.main = {
       type = "disk";
       inherit (cfg) device;
@@ -109,12 +137,19 @@ in {
           };
         };
         # disko creates the 100% LV last regardless of attribute order.
-        root = {
+        ${
+          if cfg.ephemeralRoot
+          then "persist"
+          else "root"
+        } = {
           size = "100%";
           content = {
             type = "filesystem";
             format = "ext4";
-            mountpoint = "/";
+            mountpoint =
+              if cfg.ephemeralRoot
+              then "/persist"
+              else "/";
           };
         };
       };

@@ -200,6 +200,16 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Opt-in state for hosts whose root is a tmpfs
+    # (modules/system/boot/ephemeral-root.nix): what is listed there is bound
+    # in from /persist, the rest of / is gone at power-off.
+    # The NixOS module reads nothing but `lib`, so its own nixpkgs and
+    # home-manager pins would only be dead weight in the lock.
+    impermanence = {
+      url = "github:nix-community/impermanence";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
     deploy-rs = {
       url = "github:serokell/deploy-rs";
       inputs.nixpkgs.follows = "nixpkgs";

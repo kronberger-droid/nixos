@@ -23,6 +23,13 @@ _: {
     "hp_wmi"
   ];
 
+  swapDevices = [
+    {
+      device = "/swapfile";
+      size = 16 * 1024;
+    }
+  ];
+
   # This machine's NVMe crashed with APST and ASPM on (2f12b06). Spectre
   # only: P14E never had the problem, and on it these would keep the SoC out
   # of its deep idle states and make TLP's PCIE_ASPM_ON_BAT a no-op.

@@ -1,59 +1,132 @@
 # P14E install checklist
 
-## Partition & install
+Disk layout is declarative (`modules/system/boot/disk-layout.nix`) and `/` is
+a tmpfs (`modules/system/boot/ephemeral-root.nix`): the disk holds `/persist`,
+and `/nix`, `/home` and the listed state are bound in from it. This config
+only boots on a disk that disko has formatted that way: do not rebuild the old
+ext4-root install from it.
+
+Shells: P14E and intelNuc run nu as the login shell. The live stick opens in
+nu as well; its commands here are sh, so type `bash` there first (see
+`hosts/recovery/INSTALL.md`).
+
+## Before wiping (on the old P14E, nu)
+
+The reinstall destroys `/home`. Nothing below is optional.
+
+- [ ] All of home to the external disk (`$dst` = its mount point), then
+      open a few files from the copy:
+      ```nu
+      rsync -aHAX --info=progress2 --exclude .cache --exclude target --exclude node_modules /home/kronberger $"($dst)/"
+      sudo rsync -aHAX /home/claude $"($dst)/"
+      ```
+- [ ] Machine identity, to intelNuc as well as the external disk, since the
+      host key decrypts every agenix secret:
+      ```nu
+      let tmp = (mktemp -d)
+      sudo tar -C / -czf $"($tmp)/P14E-identity.tgz" etc/ssh etc/machine-id var/lib/tailscale var/lib/iwd var/lib/bluetooth
+      scp $"($tmp)/P14E-identity.tgz" intelNuc:
+      ssh intelNuc "tar -tzf P14E-identity.tgz | lines"
+      ```
+      The host key is P14E's recipient in `secrets/secrets.nix`,
+      `/var/lib/tailscale` the tailnet IP in
+      `modules/shared/syncthing-devices.nix`. iwd and bluetooth are
+      convenience: wifi is up at first boot and nothing needs re-pairing.
+      The Secure Boot keys are not saved, the new install generates its own.
+- [ ] Merge this branch, then build and flash the stick from it
+      (`hosts/recovery/INSTALL.md`, Stick). From that merge on, do not
+      `nixos-rebuild` the old install.
+
+## Partition & install (on the live stick, sh)
 
 The numbered steps are `hosts/recovery/INSTALL.md`; P14E's own parts are
 here.
 
-- [ ] Steps 1 and 2: boot the recovery stick, network, `tailscale up`
-- [ ] Step 3: partition EFI/vfat boot + LUKS2 root (ext4 inside), matching
-      spectre's layout, mounted under `/mnt`
-- [ ] `nixos-generate-config --root /mnt`, then replace
-      `hosts/P14E/hardware-configuration.nix` with the generated file
-      (keep the LUKS `boot.initrd.luks.devices."nixos-root"` line — name must
-      stay `nixos-root` to match `configuration.nix`)
-- [ ] Steps 4 and 5: the 16G `/mnt/swapfile`, build dir bind mounts
-- [ ] Step 6: restore the host key into `/mnt/etc/ssh` if keeping P14E's
-      identity (see intelNuc's checklist for the tarball)
+- [ ] Steps 1 and 2: network, `tailscale up`
+- [ ] Step 3: `sudo disko --mode destroy,format,mount --flake /nixos-config#P14E`
+      and set the LUKS passphrase when asked. `findmnt -R /mnt` shows a
+      tmpfs at `/mnt`, ext4 at `/mnt/persist`, vfat at `/mnt/boot`
+- [ ] Put `/nix` and `/home` on the disk. disko mounts filesystems, not the
+      two binds, and without this the whole install goes into the tmpfs
+      and is gone at reboot:
+      ```sh
+      sudo mkdir -p /mnt/persist/nix /mnt/persist/home /mnt/nix /mnt/home
+      sudo mount --bind /mnt/persist/nix /mnt/nix
+      sudo mount --bind /mnt/persist/home /mnt/home
+      findmnt /mnt/nix          # SOURCE ends in [/nix], on /dev/mapper/pool-persist
+      ```
+- [ ] Steps 4 and 5: `swapon /dev/pool/swap`, build dir bind mounts, with
+      the scratch directory at `/mnt/persist/scratch` instead of
+      `/mnt/scratch`, which is RAM here
+- [ ] Step 6: bring the identity back into `/mnt/persist`, not `/mnt/etc`.
+      Push the tarball from intelNuc (`scp P14E-identity.tgz nixos@<live-ip>:`),
+      then on the stick:
+      ```sh
+      sudo tar -C /mnt/persist -xzf ~/P14E-identity.tgz
+      sudo ls -l /mnt/persist/etc/ssh/ssh_host_ed25519_key   # 600 root:root
+      cat /mnt/persist/etc/machine-id                        # 32 hex digits
+      ```
+      Before installing: agenix decrypts with this key, so without it the
+      first boot has none of its secrets and no login password. With no
+      tarball, at least `systemd-id128 new | sudo tee /mnt/persist/etc/machine-id`.
+- [ ] Set `boot.lanzaboote.autoGenerateKeys.enable = true` in
+      `/nixos-config/hosts/P14E/configuration.nix` for the install (see
+      Secure Boot below)
 - [ ] Step 7: `sudo nixos-install --flake /nixos-config#P14E --max-jobs 1 --cores 8 --no-root-passwd`
-- [ ] Step 8: drop the scratch space
+- [ ] Step 8: drop the scratch space (`/mnt/persist/scratch`)
 
 ## First boot
-- [ ] Check real thread count: `nproc` — fix `nix.settings.cores` in
-      `hosts/P14E/configuration.nix` if it's not 8 threads (currently set to 4,
-      assuming 4c/8t)
-- [ ] Get SSH host key: `cat /etc/ssh/ssh_host_ed25519_key.pub` — add to
-      `secrets/secrets.nix` recipients list, then rekey the secrets you want
-      this host to access
-- [ ] Get syncthing device ID (`syncthing -device-id` or web UI) — add a
-      `P14E` entry to `modules/shared/syncthing-devices.nix`
+
+The first boot asks for the LUKS passphrase: nothing is enrolled in the TPM
+yet.
+
+- [ ] `findmnt /` says tmpfs; `findmnt /nix /home` both on `pool-persist`
+- [ ] `systemctl --failed` is empty, and `ls -l /run/secrets` has the
+      secrets (the host key was found under `/persist`)
+- [ ] Restore home from the external disk, as root so ownership survives:
+      `sudo rsync -aHAX $"($src)/kronberger/" /home/kronberger/`, the same
+      for `claude`, then log out and in
+- [ ] Reboot once and check what the wipe took. `tailscale status` is the
+      same node, wifi reconnects on its own, `journalctl -b -1` shows the
+      boot before, `id kronberger` is still 1000
+- [ ] `systemctl hibernate` once, to confirm resume from `/dev/pool/swap`
+- [ ] Rest of the first boot: `hosts/recovery/INSTALL.md`, First boot
+
+Something that forgot its state after a reboot is missing from the lists in
+`ephemeral-root.nix`; the header there has the commands that find it.
 
 ## Secure Boot + TPM2 (lanzaboote)
-- [ ] `sbctl create-keys`
-- [ ] `sbctl enroll-keys` (add `-m` if you need Microsoft's keys for other
-      dual-boot OSes)
-- [ ] Reboot into firmware setup, set Secure Boot to "enrolled/user mode"
-- [ ] `sbctl verify` after reboot to confirm signed boot files
-- [ ] `systemd-cryptenroll --tpm2-device=auto /dev/<luks-partition>` to bind
-      the LUKS key to the TPM — without this step the config expects TPM
-      auto-unlock but it won't actually be enrolled, so it'll fall back to
-      password prompt every boot
 
-## Hardware quirks to verify (don't assume — check and adjust)
-- [x] Camera: not IPU6. `lsusb` shows a USB UVC module (Foxlink 05c8:03e9)
-      on uvcvideo, so the host imports `modules/system/hardware/uvc-camera.nix`
-      instead of spectre's `ipu6-camera.nix`
-- [ ] Display: `dmesg | grep -i vbt` — only if you see duplicate-eDP/VBT
-      warnings is spectre's `modules/system/hardware/firmware/vbt.nix`
-      pattern relevant, and even then you'd need a fresh VBT dump for *this*
-      panel, not spectre's file
-- [ ] Touchpad: `libinput list-devices` — add per-device tuning to
-      `modules/home-manager/desktop/niri.nix` if it needs it
-      (spectre's touchpad ID won't match this hardware)
-- [ ] HiDPI scale: panel is 3000×2000 on 13.9" (~260 DPI, notably denser than
-      spectre's 1.25 scale) — the panel's scale is set per profile in the
-      `P14E` case of `modules/home-manager/desktop/shikane.nix`; adjust it
-      once you've picked a scale that feels right in the actual session
-- [ ] Bluetooth: default is `powerOnBoot = mkDefault false` (laptop default)
-      — override in `hosts/P14E/configuration.nix` only if you want an
-      always-on radio like intelNuc
+The install goes through unsigned, and `generate-sb-keys.service` creates the
+keys on the first boot. They land in `/persist/var/lib/sbctl`. The order
+below matters: the TPM seals against PCR 7, the Secure Boot state.
+
+- [ ] Drop `autoGenerateKeys` again, rebuild once (`nixos-rebuild switch`),
+      so lanzaboote signs with the new keys; `sbctl verify` should list
+      everything as signed
+- [ ] Reboot into firmware setup, put Secure Boot into Setup Mode
+- [ ] `sudo sbctl enroll-keys -m`
+- [ ] Reboot into firmware setup, enable Secure Boot; `sbctl status` after
+      boot should say enabled, user mode
+- [ ] Check that unlocking is measured, before relying on it:
+      `systemd-analyze pcrs 15` must **not** be all zeros. If it is, stop
+      here and enroll nothing against PCR 15: the policy below would always
+      hold and protect nothing (`boot/secureboot-tpm.nix` has the why)
+- [ ] Only now enroll, against Secure Boot state and an untouched PCR 15:
+      ```nu
+      sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7+15:sha256=0000000000000000000000000000000000000000000000000000000000000000 /dev/disk/by-partlabel/disk-main-luks
+      ```
+- [ ] Reboot: no passphrase prompt. Keep the passphrase, it is the fallback
+      after firmware updates change PCR 7.
+
+## Hardware quirks
+
+Settled on the first install and unchanged by this one: the UVC camera
+(`uvc-camera.nix`), the per-profile panel scale in
+`modules/home-manager/desktop/shikane.nix`, and `nix.settings.cores` for the
+4c/8t CPU.
+
+## If the host key was lost
+
+- [ ] Put the new `/persist/etc/ssh/ssh_host_ed25519_key.pub` into
+      `secrets/secrets.nix` and run `agenix -r` on intelNuc
