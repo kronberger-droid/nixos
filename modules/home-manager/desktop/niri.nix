@@ -10,7 +10,9 @@
   terminal = config.terminal.bin;
   cwd = config.terminal.cwdScript;
 
-  # Build a terminal spawn command, optionally with floating app-id and an exec command
+  # A terminal command line for `spawn-sh`, optionally with the floating
+  # app-id and a command to run. A shell line, not an argv, because the
+  # working directory is a `$(...)`; niri hands it to `sh -c` itself.
   termSpawn = {
     floating ? false,
     exec ? null,
@@ -30,7 +32,7 @@
       if exec != null
       then "${config.terminal.execFlag} ${exec} "
       else "";
-  in ["${pkgs.bash}/bin/bash" "-c" "${terminal} ${idPart}${cwdPart}${execPart}"];
+  in "${terminal} ${idPart}${cwdPart}${execPart}";
 
   # Spawn on current workspace using niri's one-shot spawn rules
   spawnOnWs = pkgs.writeShellScript "spawn-on-ws" ''
@@ -40,6 +42,10 @@
 
   # Wrap a spawn command list to pin the window to the current workspace
   wsSpawn = cmd: ["${spawnOnWs}"] ++ cmd;
+
+  # A bind with a name in the hotkey overlay (Mod+Shift+/). Without one the
+  # overlay lists a spawn bind by its command line, here a store path.
+  titled = title: bind: bind // {hotkey-overlay.title = title;};
 
   # Was waybar/scratchpad-toggle.sh, which never existed: waybar installs its
   # helpers without an extension, so this bind has been dead. Now the bar's
@@ -98,6 +104,9 @@ in {
 
       focus-follows-mouse.enable = true;
       warp-mouse-to-focus.enable = true;
+
+      # Mod+3 while already on workspace 3 goes back to the one before.
+      workspace-auto-back-and-forth = true;
     };
 
     # Layout configuration
@@ -190,57 +199,92 @@ in {
 
     hotkey-overlay = {
       skip-at-startup = true;
+      # Drops the rows for niri's stock binds that are not bound here.
+      hide-not-bound = true;
+    };
+
+    # The Alt-Tab switcher, on niri's default binds (Mod+Tab, Mod+grave for
+    # the windows of one app). Only its highlight is set, to the border's
+    # colors in place of the stock greys.
+    recent-windows.highlight = {
+      active-color = "#${config.scheme.base0F}";
+      urgent-color = "#${config.scheme.base08}";
+      corner-radius = 8;
     };
 
     # Keybindings
     binds = {
+      # The touchpad key of a laptop's function row; a desktop has no such key.
+      "XF86TouchpadToggle".action.toggle-touchpad = [];
+
       # Applications
-      "${modifier}+Return".action.spawn = termSpawn {cwdArg = true;};
-      "${modifier}+D".action.spawn = config.sieb.commands.launcher;
-      "${modifier}+B".action.spawn = wsSpawn ["${pkgs.helium}/bin/helium"];
+      "${modifier}+Return" = titled "Terminal" {action.spawn-sh = termSpawn {cwdArg = true;};};
+      "${modifier}+D" = titled "Launcher" {action.spawn = config.sieb.commands.launcher;};
+      "${modifier}+B" = titled "Browser" {action.spawn = wsSpawn ["${pkgs.helium}/bin/helium"];};
       # A second Ladybird start only hands its arguments to the running
       # browser, which opens a tab unless told otherwise. No wsSpawn: after
       # that handoff the window belongs to the old process, out of reach of
       # a rule bound to this spawn.
-      "${modifier}+S".action.spawn = ["flatpak" "run" "org.ladybird.Ladybird" "--new-window"];
-      "${modifier}+M".action.spawn = termSpawn {
-        cwdArg = true;
-        exec = "claude";
+      "${modifier}+S" = titled "Ladybird" {action.spawn = ["flatpak" "run" "org.ladybird.Ladybird" "--new-window"];};
+      "${modifier}+M" = titled "Claude" {
+        action.spawn-sh = termSpawn {
+          cwdArg = true;
+          exec = "claude";
+        };
       };
-      "${modifier}+Shift+Return".action.spawn = termSpawn {
-        floating = true;
-        cwdArg = true;
+      "${modifier}+Shift+Return" = titled "Floating terminal" {
+        action.spawn-sh = termSpawn {
+          floating = true;
+          cwdArg = true;
+        };
       };
-      "${modifier}+T".action.spawn = ["${pkgs.bash}/bin/bash" "-c" "${terminal} ${config.terminal.appIdFlag} sysmonitor ${config.terminal.execFlag} ${pkgs.bottom}/bin/btm"];
-      "${modifier}+X".action.spawn = termSpawn {
-        floating = true;
-        exec = "${pkgs.yazi}/bin/yazi \"$(${cwd})\"";
+      # An argv now: nothing in it needs a shell.
+      "${modifier}+T" = titled "System monitor" {action.spawn = [terminal config.terminal.appIdFlag "sysmonitor" config.terminal.execFlag "${pkgs.bottom}/bin/btm"];};
+      "${modifier}+X" = titled "Files (yazi)" {
+        action.spawn-sh = termSpawn {
+          floating = true;
+          exec = "${pkgs.yazi}/bin/yazi \"$(${cwd})\"";
+        };
       };
-      "${modifier}+N".action.spawn = ["${pkgs.bash}/bin/bash" "-c" "${pkgs.nemo-with-extensions}/bin/nemo \"$(${cwd})\""];
+      "${modifier}+N" = titled "Files (nemo)" {action.spawn-sh = "${pkgs.nemo-with-extensions}/bin/nemo \"$(${cwd})\"";};
 
       # Scratchpad
-      "${modifier}+Minus".action.spawn = ["${scratchpadToggle}" "toggle"];
+      "${modifier}+Minus" = titled "Scratchpad" {action.spawn = ["${scratchpadToggle}" "toggle"];};
 
       # Saved workspaces; see ironbar/nu/workspaces.nu
-      "${modifier}+Shift+O".action.spawn = ["${config.xdg.configHome}/ironbar/scripts/workspaces"];
-      "${modifier}+Shift+S".action.spawn = ["${config.xdg.configHome}/ironbar/scripts/workspaces" "save"];
-      "${modifier}+Shift+C".action.spawn = ["${config.xdg.configHome}/ironbar/scripts/workspaces" "close"];
+      "${modifier}+Shift+O" = titled "Open a saved workspace" {action.spawn = ["${config.xdg.configHome}/ironbar/scripts/workspaces"];};
+      "${modifier}+Shift+S" = titled "Save this workspace" {action.spawn = ["${config.xdg.configHome}/ironbar/scripts/workspaces" "save"];};
+      "${modifier}+Shift+C" = titled "Close this workspace" {action.spawn = ["${config.xdg.configHome}/ironbar/scripts/workspaces" "close"];};
 
       # Session
       "${modifier}+Shift+Q".action.close-window = [];
-      "${modifier}+Shift+E".action.spawn = config.sieb.commands.power;
-      "${modifier}+Shift+P".action.spawn = config.sieb.commands.rbw;
+      "${modifier}+Shift+E" = titled "Power menu" {action.spawn = config.sieb.commands.power;};
+      "${modifier}+Shift+P" = titled "Passwords" {action.spawn = config.sieb.commands.rbw;};
 
-      "${modifier}+Shift+D".action.spawn = config.sieb.commands.displays;
+      "${modifier}+Shift+D" = titled "Displays" {action.spawn = config.sieb.commands.displays;};
 
       # Notifications
-      "${modifier}+Shift+N".action.spawn = ["${pkgs.mako}/bin/makoctl" "dismiss" "-a"];
+      "${modifier}+Shift+N" = titled "Dismiss notifications" {action.spawn = ["${pkgs.mako}/bin/makoctl" "dismiss" "-a"];};
 
       # Screenshots
       "Print".action.screenshot = [];
       "${modifier}+Shift+A".action.screenshot = [];
       "Ctrl+Print".action.screenshot-screen = [];
       "Alt+Print".action.screenshot-window = [];
+      # The same two with Shift go to the clipboard only, for a shot that is
+      # pasted once and never needed again. The interactive one above has
+      # this built in: Ctrl+C in its UI copies without saving.
+      "Ctrl+Shift+Print".action.screenshot-screen = {write-to-disk = false;};
+      "Alt+Shift+Print".action.screenshot-window = {write-to-disk = false;};
+
+      # Screencasting. Pick "niri Dynamic Cast Target" in the share dialog
+      # once, then these change what that stream shows; it stays empty until
+      # the first pick. Windowed fullscreen tells the app it is fullscreen
+      # (a slide deck drops its chrome) while it stays an ordinary column.
+      "${modifier}+Ctrl+W".action.set-dynamic-cast-window = [];
+      "${modifier}+Ctrl+M".action.set-dynamic-cast-monitor = [];
+      "${modifier}+Ctrl+C".action.clear-dynamic-cast-target = [];
+      "${modifier}+Ctrl+Shift+F".action.toggle-windowed-fullscreen = [];
 
       # UI
       "${modifier}+O".action.toggle-overview = [];
@@ -297,7 +341,7 @@ in {
       # Column sizing
       "${modifier}+R".action.switch-preset-column-width = [];
       # Same story as the scratchpad bind above: the .sh path never existed.
-      "${modifier}+Shift+R".action.spawn = ["${config.xdg.configHome}/ironbar/scripts/screenrec" "toggle"];
+      "${modifier}+Shift+R" = titled "Screen recording" {action.spawn = ["${config.xdg.configHome}/ironbar/scripts/screenrec" "toggle"];};
       "${modifier}+Shift+V".action.switch-preset-window-height = [];
       "${modifier}+Ctrl+R".action.reset-window-height = [];
       "${modifier}+F".action.maximize-column = [];
@@ -395,6 +439,11 @@ in {
       "${modifier}+Ctrl+Shift+WheelScrollDown".action.move-column-right = [];
       "${modifier}+Ctrl+Shift+WheelScrollUp".action.move-column-left = [];
 
+      # The side buttons walk the columns too: few mice have a wheel that
+      # tilts for the two binds above.
+      "${modifier}+MouseBack".action.focus-column-left = [];
+      "${modifier}+MouseForward".action.focus-column-right = [];
+
       # Window-in-column (e.g. tabs), same combo on wheel and touchpad
       "${modifier}+Alt+WheelScrollDown" = {
         cooldown-ms = 150;
@@ -415,40 +464,49 @@ in {
 
       # Volume and brightness
       "XF86AudioRaiseVolume" = {
+        hotkey-overlay.hidden = true;
         allow-when-locked = true;
         action.spawn = ["${pkgs.wireplumber}/bin/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.1+" "-l" "1.0"];
       };
       "XF86AudioLowerVolume" = {
+        hotkey-overlay.hidden = true;
         allow-when-locked = true;
         action.spawn = ["${pkgs.wireplumber}/bin/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.1-"];
       };
       "XF86AudioMute" = {
+        hotkey-overlay.hidden = true;
         allow-when-locked = true;
         action.spawn = ["${pkgs.wireplumber}/bin/wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"];
       };
       "XF86AudioMicMute" = {
+        hotkey-overlay.hidden = true;
         allow-when-locked = true;
         action.spawn = ["${pkgs.wireplumber}/bin/wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"];
       };
       "XF86MonBrightnessUp" = {
+        hotkey-overlay.hidden = true;
         allow-when-locked = true;
         action.spawn = ["${pkgs.brightnessctl}/bin/brightnessctl" "--class=backlight" "set" "+10%"];
       };
       "XF86MonBrightnessDown" = {
+        hotkey-overlay.hidden = true;
         allow-when-locked = true;
         action.spawn = ["${pkgs.brightnessctl}/bin/brightnessctl" "--class=backlight" "set" "10%-"];
       };
 
       # Media
       "XF86AudioNext" = {
+        hotkey-overlay.hidden = true;
         allow-when-locked = true;
         action.spawn = ["${pkgs.playerctl}/bin/playerctl" "next"];
       };
       "XF86AudioPrev" = {
+        hotkey-overlay.hidden = true;
         allow-when-locked = true;
         action.spawn = ["${pkgs.playerctl}/bin/playerctl" "previous"];
       };
       "XF86AudioPlay" = {
+        hotkey-overlay.hidden = true;
         allow-when-locked = true;
         action.spawn = ["${pkgs.playerctl}/bin/playerctl" "play-pause"];
       };
@@ -464,6 +522,26 @@ in {
       {
         matches = [{namespace = "^sieb$";}];
         background-effect.xray = false;
+      }
+
+      # Notifications stay out of every capture a third party takes: the
+      # screencast portal and wlr-screencopy, which is what wl-screenrec
+      # (the bar's recorder) uses. "screencast" would cover the portal only.
+      # niri's own screenshots still show them. sieb is left alone although
+      # the rbw picker is one of its menus: its surface spans the output, so
+      # blocking it would black out the whole frame while any menu is open.
+      {
+        matches = [{namespace = "^notifications$";}];
+        block-out-from = "screen-capture";
+      }
+
+      # The wallpaper goes into the backdrop, so it shows behind the
+      # overview and between workspaces where there was a flat grey. It also
+      # stops moving with the workspaces: they slide over one still image.
+      # wpaperd names its surfaces `wpaperd-<output>`.
+      {
+        matches = [{namespace = "^wpaperd-";}];
+        place-within-backdrop = true;
       }
     ];
 
@@ -558,6 +636,26 @@ in {
           x = 4;
           y = 0;
           relative-to = "top-left";
+        };
+      }
+
+      # Picture-in-picture floats, and may not take focus when the browser
+      # activates it: it gets marked urgent instead. Firefox titles it with
+      # hyphens, Chromium (Helium) without.
+      {
+        matches = [{title = "^Picture[- ]in[- ][Pp]icture$";}];
+        open-floating = true;
+        on-xdg-activate = "set-urgent";
+      }
+
+      # A window being shared gets the urgent color as its border, focused
+      # or not. Only for a cast of that window (the dynamic cast target
+      # included), not for one that is merely visible in a monitor cast.
+      {
+        matches = [{is-window-cast-target = true;}];
+        border = {
+          active.color = "#${config.scheme.base08}";
+          inactive.color = "#${config.scheme.base08}";
         };
       }
 
