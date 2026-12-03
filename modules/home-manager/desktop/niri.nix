@@ -43,6 +43,13 @@
   # Wrap a spawn command list to pin the window to the current workspace
   wsSpawn = cmd: ["${spawnOnWs}"] ++ cmd;
 
+  presets = [
+    {proportion = 0.33333;}
+    {proportion = 0.5;}
+    {proportion = 0.66667;}
+    {proportion = 1.0;}
+  ];
+
   # A bind with a name in the hotkey overlay (Mod+Shift+/). Without one the
   # overlay lists a spawn bind by its command line, here a store path.
   titled = title: bind: bind // {hotkey-overlay.title = title;};
@@ -113,11 +120,12 @@ in {
     layout = {
       gaps = 4;
       center-focused-column = "never";
-      preset-column-widths = [
-        {proportion = 0.33333;}
-        {proportion = 0.5;}
-        {proportion = 0.66667;}
-      ];
+      # Windows sharing a column start out as tabs; Mod+W stacks them.
+      default-column-display = "tabbed";
+      # One list for Mod+R and Mod+Shift+V, ending on the whole output, so
+      # cycling either way can also fill the screen.
+      preset-column-widths = presets;
+      preset-window-heights = presets;
 
       default-column-width = {
         proportion = 0.5;

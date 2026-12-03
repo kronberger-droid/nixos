@@ -390,8 +390,10 @@ in {
               print "Setting up Niri development layout..."
           }
 
-          # Enable tabbed display on the original terminal's column
-          ^niri msg action toggle-column-tabbed-display
+          # Tabbed display on the original terminal's column. Set, not
+          # toggled: columns are tabbed by default now (desktop/niri.nix),
+          # and a toggle would undo that.
+          ^niri msg action set-column-display tabbed
 
           if $is_typst {
               # typst watch goes up first so main.pdf exists when zathura opens
@@ -404,7 +406,7 @@ in {
               # Pair zathura with typst watch, zathura on top, then tab the column
               ^niri msg action consume-or-expel-window-left
               ^niri msg action move-window-up
-              ^niri msg action toggle-column-tabbed-display
+              ^niri msg action set-column-display tabbed
 
               # Park that column left of the original terminal and focus back to it
               ^niri msg action move-column-left

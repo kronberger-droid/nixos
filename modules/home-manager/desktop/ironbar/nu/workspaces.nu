@@ -264,10 +264,11 @@ def place [workspace: string, e: record] {
     ^niri msg action consume-or-expel-window-left --id $id | complete | ignore
   } else {
     ^niri msg action set-column-width $"($e.width)%" | complete | ignore
-    # Before the rest of the column joins, so they come in as tabs.
-    if $e.tabbed? == true {
-      ^niri msg action set-column-display tabbed | complete | ignore
-    }
+    # Before the rest of the column joins, so they come in as saved. Both
+    # ways are spelled out: niri's default is tabbed (desktop/niri.nix), and
+    # a column saved as a stack has to be told so.
+    let display = if $e.tabbed? == true { "tabbed" } else { "normal" }
+    ^niri msg action set-column-display $display | complete | ignore
   }
 }
 
