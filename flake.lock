@@ -1009,11 +1009,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796255006,
-        "narHash": "sha256-WDqhxjLUaJT7K7IYn1V5Nvq1yC+YVMC72OMUjxd3Xdw=",
+        "lastModified": 1796377439,
+        "narHash": "sha256-U+VPz4lwRJc4uTbYzZ9aiDcgoDiLjrESyh0uC1wvpIs=",
         "owner": "kronberger-droid",
         "repo": "sieb",
-        "rev": "0a228edeb7726f4ad4e55e714b975ef7fa3319e6",
+        "rev": "f815bcbea56230c8368e23c76fac2f2607d06944",
         "type": "github"
       },
       "original": {
