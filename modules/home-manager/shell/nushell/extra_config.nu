@@ -15,6 +15,8 @@ $env.config = {
 		# before it started. Everything is still written to the one file.
 		isolation: true
 	}
+	# set to true to make shift+enter insert a newline
+	use_kitty_protocol: true
 	cursor_shape: {
 		vi_insert: line
 		vi_normal: block
