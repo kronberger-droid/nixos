@@ -102,8 +102,10 @@ in {
         sshUser = "nix-remote";
         # The daemon runs as root and authenticates as the host itself. The
         # homeserver authorizes these keys from shared/host-keys.nix, so
-        # there is no per-host key to generate or secret to ship.
-        sshKey = "/etc/ssh/ssh_host_ed25519_key";
+        # there is no per-host key to generate or secret to ship. The path
+        # comes from sshd's own list: on a tmpfs root the key is under
+        # /persist (boot/ephemeral-root.nix) and /etc/ssh has none.
+        sshKey = (lib.findFirst (k: k.type == "ed25519") null config.services.openssh.hostKeys).path;
         # aarch64 too: the homeserver has binfmt for the droid builds, and the
         # workstations no longer emulate it themselves, so anything aarch64
         # (droid, edgerouter) built from a workstation goes over this wire.
