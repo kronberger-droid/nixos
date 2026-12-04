@@ -334,9 +334,12 @@ typeable() {
     case $1 in *"$nl"*) fail "Not typing the $2" "It spans several lines" ;; esac
 }
 type_out() { printf %s "$1" | wtype -d "$keys" - || fail "wtype failed" ""; }
+# The type is named, since wl-copy otherwise guesses it from the content,
+# and a password that starts like some file format is then offered as that
+# format alone, with no text for anything to paste.
 copy() {
     [ -n "$1" ] || fail "Nothing to copy" "The entry has no $2"
-    printf %s "$1" | wl-copy --sensitive || fail "wl-copy failed" ""
+    printf %s "$1" | wl-copy --sensitive --type text/plain || fail "wl-copy failed" ""
     notify-send -a rbw "Copied the $2" "Clears in ${clear}s"
     sleep "$clear"
     [ "$(wl-paste -n 2>/dev/null)" = "$1" ] && wl-copy --clear
