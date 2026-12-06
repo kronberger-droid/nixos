@@ -440,11 +440,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796566850,
-        "narHash": "sha256-HKfner1ES55VIvBwmNhNhmXtoGDmSGI8g+XKCulpI1c=",
+        "lastModified": 1796569492,
+        "narHash": "sha256-cZMZ2KUWVo2NPs6icPd1t6/JyBe1T+FucL1MT2KtT7c=",
         "owner": "kronberger-droid",
         "repo": "niri",
-        "rev": "64f7ccf19a304aa1bdcc9205ad4f17b0a6bbb752",
+        "rev": "419d1b4ab9059c513e9dafbec53cf6bc0f5cff82",
         "type": "github"
       },
       "original": {
