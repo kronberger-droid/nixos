@@ -360,6 +360,44 @@
     }) (lib.range 3 8);
   batteryClasses = kind: map (b: ".battery.profile-${b.name}") (lib.filter (b: lib.hasPrefix kind b.name) batteryBands);
 
+  # The bar has no scroll hook of its own, only its modules do, and ironbar
+  # never lets one expand. So the middle is a module: a label far wider than
+  # any output, set to ellipsize, which a GTK label takes as leave to shrink
+  # to almost nothing. The CenterBox hands the two ends their natural width
+  # and this whatever is left, and the stylesheet hides the text. Only the
+  # vertical axis of the wheel reaches on_scroll. A touchpad sends far denser
+  # deltas than a wheel, hence the lower speed on the notebooks; see
+  # volumeStep for the arithmetic.
+  #
+  # The scroll runs columns.nu, which needs niri's config once more with the
+  # focus warp taken out; see there. `/-` is KDL for "skip this node". The
+  # grep fails the build if the setting is ever renamed or dropped, since a
+  # copy that still warps would look like a bar bug.
+  niri = lib.getExe config.programs.niri.package;
+  niriNoWarp = pkgs.runCommand "niri-no-warp.kdl" {} ''
+    sed 's|^\( *\)warp-mouse-to-focus|\1/-warp-mouse-to-focus|' ${config.programs.niri.finalConfigFile} > $out
+    grep -q '/-warp-mouse-to-focus' $out
+    ${niri} validate -c $out
+  '';
+  columns = script "columns" {
+    inherit niri;
+    noWarp = niriNoWarp;
+    realConfig = "${config.xdg.configHome}/niri/config.kdl";
+  };
+  spacer = {
+    type = "label";
+    name = "spacer";
+    label = lib.concatStrings (lib.genList (_: ".") 800);
+    truncate = "end";
+    on_scroll_up = "${columns} left";
+    on_scroll_down = "${columns} right";
+    on_mouse_exit = "${columns} leave";
+    smooth_scroll_speed =
+      if isNotebook
+      then 3
+      else 10;
+  };
+
   bar = {
     name = barName;
     position = "top";
@@ -377,6 +415,8 @@
         on_click_left = run "scratchpad" "toggle";
       })
     ];
+
+    center = [spacer];
 
     end = lib.flatten (
       [
@@ -662,6 +702,8 @@
       margin: 0;
       color: @base03;
     }
+
+    #spacer { color: transparent; }
 
     /* The reading that slides out left of a hovered glyph: flush against
        it, as the number sat when it was part of the module's own text. */
