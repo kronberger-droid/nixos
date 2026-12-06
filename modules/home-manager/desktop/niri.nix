@@ -240,9 +240,16 @@
     # niri's own screenshots still show them. sieb is left alone although
     # the rbw picker is one of its menus: its surface spans the output, so
     # blocking it would black out the whole frame while any menu is open.
+    #
+    # `kind="hide"` leaves the toast out of the frame rather than drawing a
+    # black box in its place. niri warns that hiding shows whatever the
+    # surface covers; a toast in the corner covers nothing worth hiding.
     {
       match._props.namespace = "^notifications$";
-      block-out-from = "screen-capture";
+      block-out-from = {
+        _args = ["screen-capture"];
+        _props.kind = "hide";
+      };
     }
 
     # The wallpaper goes into the backdrop, so it shows behind the
@@ -509,6 +516,10 @@ in {
 
         # UI
         "${modifier}+O".toggle-overview = {};
+        # Mod tapped on its own. A release bind fires only if nothing else
+        # was pressed while Mod was held, so every Mod+key bind still works,
+        # and applications still see the Mod press and release.
+        "${modifier}".release.toggle-overview = {};
         "${modifier}+Shift+Slash".show-hotkey-overlay = {};
         "${modifier}+Escape" = {
           _props.allow-inhibiting = false;
