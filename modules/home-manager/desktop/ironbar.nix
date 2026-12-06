@@ -81,9 +81,11 @@
   };
   # A compact module and, on its left, the label that spells its reading out
   # while the pointer is on it; see detail.nu. Two modules, so `end` is
-  # flattened. Hooks the module already has run first.
+  # flattened. Its hooks run before the ones the module already has: a
+  # popup module's leave is popup.nu's watcher, which can run for minutes,
+  # and the reading must not wait for it. `$$` is for the hook's shell.
   detailed = name: m: let
-    hook = k: cmd: {${k} = lib.concatStringsSep "; " (lib.optional (m ? ${k}) m.${k} ++ [cmd]);};
+    hook = k: cmd: {${k} = lib.concatStringsSep "; " ([cmd] ++ lib.optional (m ? ${k}) m.${k});};
   in [
     {
       type = "label";
@@ -95,8 +97,8 @@
       transition_duration = 100;
     }
     (m
-      // hook "on_mouse_enter" "${detail} enter ${name}"
-      // hook "on_mouse_exit" "${detail} leave ${name}")
+      // hook "on_mouse_enter" "${detail} enter ${name} $$"
+      // hook "on_mouse_exit" "${detail} leave ${name} $$")
   ];
 
   # On every module with a popup; see popup.nu.
