@@ -213,10 +213,10 @@
 
   # Hooks every member of a drawer carries; see drawer.nu for the debounce.
   # `id` tells the members apart, which is what keeps a quick pass over one
-  # of them from reading as a move into a sibling.
+  # of them from reading as a move into a sibling. `$$` orders the events.
   hover = d: id: {
-    on_mouse_enter = "${drawer} enter ${d} ${id}";
-    on_mouse_exit = "${drawer} leave ${d} ${id}";
+    on_mouse_enter = "${drawer} enter ${d} ${id} $$";
+    on_mouse_exit = "${drawer} leave ${d} ${id} $$";
   };
   # A drawer child: shown while the drawer is open, sliding out leftward from
   # the handle. 100ms: eww's 300ms read as lag rather than motion.
@@ -582,7 +582,7 @@
         (detailed "temp" (status "temp" 5000 {}))
         # The tray drawer's neighbours mark that the pointer left it
         # sideways; see drawer.nu `leave`.
-        (sep // {on_mouse_enter = "${drawer} out tray";})
+        (sep // {on_mouse_enter = "${drawer} out tray $$";})
 
         # Tray drawer: spotify button and the tray behind the handle.
         (member "tray" (button "mod spotify-btn" "" (scriptPath "spotify")))
@@ -596,7 +596,7 @@
         {
           type = "clock";
           class = "pill";
-          on_mouse_enter = "${drawer} out tray";
+          on_mouse_enter = "${drawer} out tray $$";
           format = "%e %b %Y %H:%M";
           disable_popup = true;
           on_click_left = run "tui" "calendar";

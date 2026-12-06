@@ -8,14 +8,21 @@
 #
 # Leaving is debounced. The handle and every child carry enter/leave hooks,
 # and moving from one to the next fires a leave and an enter in either
-# order. Each enter stamps `<name>_tok` with the time and the member's id;
-# a leave waits DEBOUNCE, and clears hover unless an enter came after it,
-# or within REVERSED before it from a different member. The id is
-# what keeps a quick pass over one member (the narrow handle, say) from
-# reading as a move into a sibling.
+# order. Each call carries `seq`, the pid of the shell ironbar ran the hook
+# in, which orders the events as they fired; see `pid-after` in lib.nu.
+# An enter records itself in `<name>_tok` as `<seq> <member>`, keeping only
+# the latest. A leave waits DEBOUNCE, then reads it: an enter after the
+# leave means the pointer came back, and a latest enter from another member
+# means the pointer moved into that sibling, whose own leave decides. Only
+# the latest enter being the leaving member's own, from before, closes.
 #
-#   drawer (enter | leave) <name> <member>
-#   drawer (pin | out) <name>
+# Ordering by a time taken inside the script got this wrong on a quick pass:
+# nu takes about 30ms to start, not always the same, so an enter could stamp
+# a later time than the leave that followed it and hold the drawer open.
+#
+#   drawer (enter | leave) <name> <member> <seq>
+#   drawer out <name> <seq>
+#   drawer pin <name>
 
 use "@barLib@" *
 
@@ -25,10 +32,6 @@ const BAR_HEIGHT = "@barHeight@"
 # Long enough to cross the gap between two members, short enough that
 # leaving reads as immediate.
 const DEBOUNCE = 150ms
-# How far before a leave an enter may land and still count as crossing into
-# a sibling: a reversed pair arrives within milliseconds of each other, a
-# real hover-then-leave never does.
-const REVERSED = 40ms
 
 # How a menu drawer's leave is watched; see `leave`. MENU_REACH is how far
 # from the tray, sideways and down, a menu can hang.
@@ -51,24 +54,10 @@ def refresh [name: string, known: record] {
   set-var $"($name)_open" ($open | into string)
 }
 
-def "main enter" [name: string, member: string] {
-  set-var $"($name)_tok" $"(date now | into int) ($member)"
-  set-var $"($name)_hover" "true"
-  # Hovered is open, whatever the other inputs say.
-  set-var $"($name)_open" "true"
-}
-
-# Whether the pointer is back in the drawer since a leave from `member` at
-# `start`; see the header.
-def reentered [name: string, member: string, start: int]: nothing -> bool {
-  let tok = (get-var $"($name)_tok" | split row " ")
-  let at = (try { $tok | get 0 | into int } catch { 0 })
-  let by = ($tok | get -o 1 | default "")
-  ($at >= $start) or ($at >= ($start - ($REVERSED | into int)) and $by != $member)
-}
-
-def out-since [name: string, start: int]: nothing -> bool {
-  (try { get-var $"($name)_out" | into int } catch { 0 }) >= ($start - ($REVERSED | into int))
+# A `<seq> <member>` record from `var`, or null when unset.
+def mark [name: string, var: string]: nothing -> any {
+  let parts = (get-var $"($name)_($var)" | split row " ")
+  try { {seq: ($parts | get 0 | into int), member: ($parts | get -o 1 | default "")} } catch { null }
 }
 
 def close [name: string] {
@@ -76,10 +65,45 @@ def close [name: string] {
   refresh $name {hover: false}
 }
 
-def "main leave" [name: string, member: string] {
-  let start = (date now | into int)
+def "main enter" [name: string, member: string, seq: int] {
+  let tok = (mark $name tok)
+  if $tok == null or (pid-after $seq $tok.seq) {
+    set-var $"($name)_tok" $"($seq) ($member)"
+  }
+  set-var $"($name)_hover" "true"
+  # Hovered is open, whatever the other inputs say.
+  set-var $"($name)_open" "true"
+  # This enter may have started late enough that a leave from this member,
+  # fired after it, already looked and closed. Opening now would stick, so
+  # close again, unless a later enter has the pointer.
+  let tok = (mark $name tok)
+  let left = (mark $name left)
+  if $tok != null and $tok.seq == $seq and $left != null and $left.member == $member and (pid-after $left.seq $seq) {
+    close $name
+  }
+}
+
+# Whether the pointer is back in the drawer, or in another member of it,
+# since a leave from `member` at `seq`; see the header.
+def reentered [name: string, member: string, seq: int]: nothing -> bool {
+  let tok = (mark $name tok)
+  $tok != null and ((pid-after $tok.seq $seq) or $tok.member != $member)
+}
+
+# Whether a neighbour was entered after the drawer last was.
+def gone-out [name: string]: nothing -> bool {
+  let out = (try { get-var $"($name)_out" | into int } catch { return false })
+  let tok = (mark $name tok)
+  $tok == null or (pid-after $out $tok.seq)
+}
+
+def "main leave" [name: string, member: string, seq: int] {
+  let left = (mark $name left)
+  if $left == null or (pid-after $seq $left.seq) {
+    set-var $"($name)_left" $"($seq) ($member)"
+  }
   sleep $DEBOUNCE
-  if (reentered $name $member $start) { return }
+  if (reentered $name $member $seq) { return }
   if not ($name in ($MENUS | from json)) { close $name; return }
 
   # A tray icon's menu is a popover that grabs the pointer, so the bar reads
@@ -93,8 +117,8 @@ def "main leave" [name: string, member: string] {
   let from = (cursor)
   let height = ($BAR_HEIGHT | into int)
   for _ in 1..($WATCH_FOR // $WATCH_EVERY) {
-    if (reentered $name $member $start) { return }
-    if (out-since $name $start) { close $name; return }
+    if (reentered $name $member $seq) { return }
+    if (gone-out $name) { close $name; return }
     let at = (cursor)
     if $at != null and $from != null and $at.y >= $height {
       if ($at.x - $from.x | math abs) > $MENU_REACH.x or $at.y > $MENU_REACH.y {
@@ -116,10 +140,10 @@ def "main pin" [name: string] {
 }
 
 # The drawer's neighbours on the bar call this on entry; see `leave`.
-def "main out" [name: string] {
-  set-var $"($name)_out" (date now | into int | into string)
+def "main out" [name: string, seq: int] {
+  set-var $"($name)_out" ($seq | into string)
 }
 
 def main [] {
-  print "usage: drawer (enter | leave) <name> <member>, drawer (pin | out) <name>"
+  print "usage: drawer (enter | leave) <name> <member> <seq>, drawer out <name> <seq>, drawer pin <name>"
 }

@@ -74,12 +74,10 @@ def "main refresh" [name: string] {
 }
 
 # Whether a call of `kind` (entered, left) later than `seq` has recorded
-# itself. Pids wrap at pid_max, so later means ahead by less than half of it.
+# itself.
 def newer [name: string, kind: string, seq: int]: nothing -> bool {
   let other = (try { get-var $"($name)_($kind)" | into int } catch { return false })
-  let max = (open --raw /proc/sys/kernel/pid_max | str trim | into int)
-  let ahead = (($other - $seq + $max) mod $max)
-  $ahead > 0 and $ahead < ($max // 2)
+  pid-after $other $seq
 }
 
 # Nothing to say, nothing to show: an empty label would still slide its

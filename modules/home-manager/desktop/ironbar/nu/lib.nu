@@ -54,3 +54,14 @@ export def set-var [key: string, value: string] {
 export def style [op: string, module: string, class: string] {
   ^$IRONBAR style $op $module $class | complete | ignore
 }
+
+# Whether pid `a` was handed out after pid `b`. Hooks pass `$$`, the pid of
+# the shell ironbar ran them in, which grows in the order the events fired;
+# a time taken inside the script comes after about 30ms of nu startup and
+# does not. Pids wrap at pid_max, so later means ahead by less than half of
+# it.
+export def pid-after [a: int, b: int]: nothing -> bool {
+  let max = (open --raw /proc/sys/kernel/pid_max | str trim | into int)
+  let ahead = (($a - $b + $max) mod $max)
+  $ahead > 0 and $ahead < ($max // 2)
+}
