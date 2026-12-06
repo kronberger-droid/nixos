@@ -23,6 +23,9 @@
     "// double-indexing every change."
     "notes/general-vault"
 
+    "// So is the Claude Code sandbox outbox (system/security/agent-sandbox.nix)."
+    "/claude-outbox"
+
     "// Anchored with a leading slash so it only covers the photo library at the"
     "// folder root; that library lives in Immich now and must not come back into"
     "// the sync set. Unanchored, it would match any directory named `pictures` at"

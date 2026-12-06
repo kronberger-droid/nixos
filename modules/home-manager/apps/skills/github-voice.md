@@ -19,10 +19,10 @@ and the fuller short-form/long-form breakdown, is at
 Read it to calibrate phrasing closely, or when a rule below feels
 underspecified.
 
-Write every draft to the vault at
-`~/Documents/notes/general-vault/_context/claude/draft-<kind>-<topic>.md`
+Write every draft to the outbox at `~/outbox/draft-<kind>-<topic>.md`
 (`draft-issue-esc-history-search.md`, `draft-pr-1231-lazy-anchor.md`). A draft
-there survives the session; the job tmp dir is deleted with the job.
+there survives the session and reaches me on every machine, and it expires a
+day after its last change, which is as long as a draft matters.
 
 ## Both registers
 

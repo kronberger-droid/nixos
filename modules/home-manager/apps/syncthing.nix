@@ -73,6 +73,16 @@ in
               };
             };
           };
+
+          # The Claude Code sandbox outbox (system/security/agent-sandbox.nix):
+          # drafts and handoffs, between the machines only. ignorePerms for
+          # the vault's reason above. No versioning, since everything in it is
+          # deleted by age and a copy kept for a month would defeat that.
+          "claude-outbox" = {
+            path = "~/Documents/claude-outbox";
+            devices = builtins.attrNames otherDevices;
+            ignorePerms = true;
+          };
         };
 
         options = import ../../shared/syncthing-options.nix;

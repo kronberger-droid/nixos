@@ -76,6 +76,14 @@ in
               };
             };
           };
+
+          # The Claude Code sandbox outbox, as in
+          # home-manager/apps/syncthing.nix.
+          "claude-outbox" = {
+            path = "${homeDir}/Documents/claude-outbox";
+            devices = builtins.attrNames otherDevices;
+            ignorePerms = true;
+          };
         };
 
         options = import ../../shared/syncthing-options.nix;

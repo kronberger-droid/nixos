@@ -1,9 +1,9 @@
 ---
 name: vault
-description: Read, search, and write notes in the Obsidian vault. Use as dynamic context and memory.
+description: Read, search, and write durable notes in the Obsidian vault. Use as dynamic context and memory.
 when_to_use: >-
   When working with Obsidian vault notes — reading context, searching for related notes,
-  writing session logs, learnings, or decisions. Also use proactively before non-trivial
+  writing decisions, learnings, research or review notes. Also use proactively before non-trivial
   tasks to check active projects and preferences.
 argument-hint: <action> [query-or-path]
 user-invocable: true
@@ -58,12 +58,20 @@ Even without being asked, use this skill:
 - **When working on a topic**: search for related notes in the vault
 - **When you need preferences**: read `_context/preferences.md`
 
-## When to write
+## What to write
 
-- **After significant sessions**: write summary to `_context/claude/session-YYYY-MM-DD-topic.md` with frontmatter `type: session-log`
-- **When learning something non-obvious**: append to `_context/claude/learnings.md`
-- **When a decision is made**: append to `_context/claude/decisions.md`
-- Only write when there's something worth remembering. Don't write noise.
+The vault holds **durable** notes: worth opening at any later time, whatever
+became of the task that produced them. The test before every write: would this
+still be worth reading once the PR is merged or the task is closed?
+
+- **A decision**: append to `_context/claude/decisions.md`
+- **Something non-obvious learned**: append to `_context/claude/learnings.md`
+- **Research or a review** worth returning to: `_context/claude/research-<topic>.md`, `_context/claude/review-<topic>.md`
+- **A session log**, `_context/claude/session-YYYY-MM-DD-topic.md` with frontmatter `type: session-log`: only for a session whose decisions or project state later work depends on, and holding those, since git already records what was done. Whether a session qualifies is your call.
+
+Everything with an end date goes to the outbox, `~/outbox/`: drafts for
+GitHub, a handoff to a later session, status. When you pick a handoff up, move
+what is durable in it into the notes above.
 
 ## Vault conventions
 

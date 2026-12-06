@@ -107,7 +107,8 @@ reconstructing the conventions from memory.
 - **`typst`** — formulas, documents and plots. Typst, never LaTeX. Carries the
   vault's math and lilaq conventions too, since vault notes use Typst syntax.
 - **`vault`** — my Obsidian vault at `~/Documents/notes/general-vault/`. Reading
-  context, searching, writing session logs, and the note syntax itself.
+  context, searching, what is durable enough to write there, and the note
+  syntax itself.
 - **`nushell`** — any script or data munging you would otherwise write in
   Python. Invocation from the Bash tool, the traps of the nu build on this
   machine, a Python translation table, and when Python is justified. Also the

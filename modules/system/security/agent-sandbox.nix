@@ -34,6 +34,9 @@
 #   - the vault, bind-mounted at the same path relative to $HOME so the
 #     vault skill works unchanged, writable through default ACLs (see
 #     claude-sandbox-vault-acl below).
+#   - the outbox at ~/outbox, shared the same way: where it leaves what
+#     Martin reads once, so that none of it settles in the vault. Synced
+#     between the hosts and emptied by age (see outboxSrc below).
 #   - nix as an allowed user, not a trusted one: it may build, it may not
 #     add substituters or push unsigned paths.
 #   - nothing else of the primary user's or root's, except for a while and
@@ -80,6 +83,22 @@
   # What the sandbox reads of the primary home: claude-sandbox-read-acl.
   sharedTrees = ["${primaryHome}/Projects"];
   vaultDst = "${home}/${vaultRel}";
+
+  # The outbox: PR and issue drafts, handoffs between sessions, anything
+  # with an end date. The vault used to take these for want of another place
+  # that both accounts reach and that outlives the job directory, and kept
+  # them for good. Inside ~/Documents on the primary side, where he looks
+  # for files, as a syncthing folder of its own (`claude-outbox` in both
+  # syncthing modules; the documents folder ignores the path).
+  outboxSrc = "${primaryHome}/Documents/claude-outbox";
+  outboxDst = "${home}/outbox";
+  # How long a file stays after its last change, by mtime alone. Not atime:
+  # syncthing does not carry it, so a host that never opened a draft would
+  # delete one that was just read elsewhere, and the delete syncs. Not ctime
+  # either, which the ACL pass below resets on every boot. Runs with
+  # systemd-tmpfiles-clean, daily, on every host, so a file lives between
+  # one and two times this.
+  outboxMaxAge = "1d";
 
   # `machinectl shell claude@` rather than `sudo -u claude -i`: machined runs
   # the shell through PAM as a real login, so logind hands the account its
@@ -198,7 +217,7 @@ in {
       # sets `frontend = "queue"` never builds it.
       security.agentSandbox.grants = {
         enable = lib.mkDefault true;
-        writablePaths = [home vaultSrc];
+        writablePaths = [home vaultSrc outboxSrc];
         pinentry = lib.mkDefault (lib.getExe inputs.sieb.packages.${pkgs.stdenv.hostPlatform.system}.pinentry);
       };
 
@@ -282,6 +301,11 @@ in {
         # way on a home with no vault yet. home-manager links snippets into
         # it and failed on the first boot of a fresh install.
         "${vaultSrc}/.obsidian" = owned;
+        # The outbox, with its expiry. `M` so a directory left empty goes
+        # too, which is why syncthing's folder marker needs the `x`: without
+        # the marker syncthing stops the folder.
+        ${outboxSrc}.d = owned.d // {age = "mM:${outboxMaxAge}";};
+        "${outboxSrc}/.stfolder".x = {};
       };
 
       # A bind mount resolves permissions on the vault's own inodes, never on
@@ -315,6 +339,14 @@ in {
         fsType = "none";
         options = ["bind" "ro" "nofail"];
       };
+      # The outbox, on the same terms as the vault. No tmpfiles rule for the
+      # mountpoint: it would apply to the mounted directory and hand the
+      # primary user's folder to this account.
+      fileSystems.${outboxDst} = {
+        device = outboxSrc;
+        fsType = "none";
+        options = ["bind" "slave" "nofail"];
+      };
 
       # Write access through POSIX ACLs rather than a shared group and
       # umask. A default ACL on every directory means a note created by
@@ -337,9 +369,11 @@ in {
       # Mode bits still apply, so the agent keeps whatever read access the
       # files give everyone.
       systemd.services.claude-sandbox-vault-acl = {
-        description = "Grant the Claude Code sandbox user write access to the vault";
+        description = "Grant the Claude Code sandbox user write access to the vault and the outbox";
         wantedBy = ["multi-user.target"];
         unitConfig.ConditionPathIsDirectory = vaultSrc;
+        # On a switch that adds a directory, tmpfiles has to make it first.
+        after = ["systemd-tmpfiles-setup.service" "systemd-tmpfiles-resetup.service"];
         # Stays active after the run, so a switch that changes the script
         # restarts it instead of waiting for the next boot.
         #
@@ -352,7 +386,7 @@ in {
           RemainAfterExit = true;
           ProtectSystem = "strict";
           ProtectHome = "tmpfs";
-          BindPaths = [vaultSrc];
+          BindPaths = [vaultSrc "-${outboxSrc}"];
           PrivateTmp = true;
         };
         script = ''
@@ -360,6 +394,10 @@ in {
           ${pkgs.acl}/bin/setfacl -R -m g:${user}:rwX,d:g:${user}:rwX "$vault"
           if [ -d "$vault/.obsidian" ]; then
             ${pkgs.acl}/bin/setfacl -R -x g:${user},d:g:${user} "$vault/.obsidian"
+          fi
+          outbox=${lib.escapeShellArg outboxSrc}
+          if [ -d "$outbox" ]; then
+            ${pkgs.acl}/bin/setfacl -R -m g:${user}:rwX,d:g:${user}:rwX "$outbox"
           fi
         '';
       };

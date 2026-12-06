@@ -25,6 +25,11 @@ from what this account holds.
   to me as path plus branch. I fetch from that path as a local remote and
   review, so work left uncommitted never reaches me. Pushes and PRs still go
   through "Outward-facing actions".
+- **The outbox**, `~/outbox/`, takes what I read once and then no longer
+  need: a draft for GitHub, a handoff to a later session, a status note.
+  Syncthing carries it to my other machines, and a file is deleted a day
+  after its last change. What has to outlast that is durable: it belongs in
+  the vault. I see the outbox as `~/Documents/claude-outbox`.
 - **Something closed that the task needs** (a file in my home, a log of
   root's, the journal) is asked for, never worked around:
   `claude-sandbox-request <path> [span] [reason]`. I get a prompt with the
