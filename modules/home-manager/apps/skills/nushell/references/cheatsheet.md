@@ -7,7 +7,7 @@ for this machine. Where `upstream/*.md` disagrees with it, this file wins.
 ## 0. What "0.116.2" actually is
 
 - `nu --version` prints `0.116.2`. Binary: `/nix/store/...-nushell-0.116.2/bin/nu`.
-- It is **upstream main, not a release**. `flake.nix` input `nushell-src` is `github:nushell/nushell` with no `ref`, locked at rev `e6b30c87a` (2026-11-03, #19417). There is no 0.116.2 blog post and no tag. Latest release post is 0.116.1 (2026-10-04).
+- It is **upstream main, not a release**. `flake.nix` input `nushell` is `github:nushell/nushell` with no `ref`, locked at rev `e6b30c87a` (2026-11-03, #19417). There is no 0.116.2 blog post and no tag. Latest release post is 0.116.1 (2026-10-04).
 - Consequence: the release notes below are necessary but not sufficient. Anything marked **[main]** landed after 0.116.1, is in this binary, and is not in any blog post. Those are cited by PR number (local checkout `~/Projects/rust/nushell`, `git log 0.116.1..HEAD`, 191 commits) and every one was confirmed by running it.
 - `debug experimental-options` here: `pipefail`, `reorder-cell-paths`, `enforce-runtime-annotations` are **opt-out (on)**; `dc-glob`, `native-clip`, `cell-path-types` opt-in (off).
 - `nu -c` and `nu file.nu` load the user's `config.nu` unless `-n`. This config sets a `display_output` hook (`if (term size).columns >= 100 { table -e } else { table }`) and defines custom `pwd` and `banner`. For reproducible agent runs use `nu -n -c '...'` (no config, std lib kept; verified `use std/assert` works under `-n`).
