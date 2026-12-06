@@ -8,6 +8,7 @@
 #
 #   text     the `<name>_text` ironvar, which the module's label reads
 #   tooltip  the `<name>_tip` ironvar, which its tooltip reads
+#   detail   the `<name>_detail` ironvar, for the hover label; see detail.nu
 #   class    swapped on the module named <name>
 #
 # plus `<name>_shown`, for `show_if` on modules that vanish when idle
@@ -47,14 +48,16 @@ def "main push" [name: string, json: string] {
   let next = {
     text: $text
     tip: ($r.tooltip? | default "")
+    detail: ($r.detail? | default "")
     shown: ($text | is-not-empty | into string)
     class: ($r.class? | default "")
   }
-  let prev = (cached $name | default {text: null, tip: null, shown: null, class: ""})
+  let prev = (cached $name | default {class: ""})
 
-  for k in [text tip shown] {
+  for k in [text tip detail shown] {
     let v = ($next | get $k)
-    if ($prev | get $k) != $v { set-var $"($name)_($k)" $v }
+    # -o: a cache written before a key existed lacks it.
+    if ($prev | get -o $k) != $v { set-var $"($name)_($k)" $v }
   }
   if ($prev.class | is-not-empty) and $prev.class != $next.class {
     style remove-class $name $prev.class

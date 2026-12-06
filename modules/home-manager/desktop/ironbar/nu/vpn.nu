@@ -67,7 +67,7 @@ def refresh [] {
 def status-json [es: list]: nothing -> string {
   let up = ($es | where on)
   if ($up | is-empty) {
-    {text: " off", alt: "disconnected", tooltip: "No VPN active", class: "disconnected"}
+    {text: "", alt: "disconnected", tooltip: "No VPN active", detail: "off", class: "disconnected"}
   } else {
     {
       text: $" ($up | get label | str join '/')"

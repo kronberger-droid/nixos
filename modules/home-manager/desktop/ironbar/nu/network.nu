@@ -53,20 +53,20 @@ def status-json []: nothing -> string {
   let iface = (default-iface)
 
   if $iface == null {
-    return ({text: "󰖪", tooltip: "Disconnected", class: "disconnected"} | to json --raw)
+    return ({text: "󰖪", tooltip: "Disconnected", detail: "offline", class: "disconnected"} | to json --raw)
   }
 
   let q = (wifi-quality $iface)
   let ip = (ipaddr $iface)
 
   if $q == null {
-    # Ethernet: waybar shows the interface name next to the glyph.
-    ({text: $"($iface) ", tooltip: $"($iface): ($ip)", class: "ethernet"} | to json --raw)
+    # Ethernet: the glyph alone, the interface name is in the tooltip.
+    ({text: $"", tooltip: $"($iface): ($ip)", detail: $iface, class: "ethernet"} | to json --raw)
   } else {
     # waybar maps signal onto its icon list by proportion; five icons means
     # one per 20 points, clamped so 100 does not fall off the end.
     let idx = ([(($q * 5) // 100), 4] | math min)
-    ({text: ($ICONS | get $idx), tooltip: $"($iface): ($ip) \(($q)%\)", class: "wifi"} | to json --raw)
+    ({text: ($ICONS | get $idx), tooltip: $"($iface): ($ip) \(($q)%\)", detail: $"($iface) ($q)%", class: "wifi"} | to json --raw)
   }
 }
 

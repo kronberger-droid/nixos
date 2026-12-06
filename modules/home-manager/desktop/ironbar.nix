@@ -75,6 +75,30 @@
     inherit (pkgs) ironbar;
     barHeight = toString bar.height;
   };
+  detail = script "detail" {
+    inherit barLib;
+    inherit (pkgs) wireplumber;
+  };
+  # A compact module and, on its left, the label that spells its reading out
+  # while the pointer is on it; see detail.nu. Two modules, so `end` is
+  # flattened. Hooks the module already has run first.
+  detailed = name: m: let
+    hook = k: cmd: {${k} = lib.concatStringsSep "; " (lib.optional (m ? ${k}) m.${k} ++ [cmd]);};
+  in [
+    {
+      type = "label";
+      name = "${name}-detail";
+      class = "detail";
+      label = "#${name}_detail";
+      show_if = "#${name}_hover";
+      transition_type = "slide_start";
+      transition_duration = 100;
+    }
+    (m
+      // hook "on_mouse_enter" "${detail} enter ${name}"
+      // hook "on_mouse_exit" "${detail} leave ${name}")
+  ];
+
   # On every module with a popup; see popup.nu.
   popupHooks = {
     on_mouse_enter = "${popup} enter";
@@ -291,7 +315,7 @@
   # and writes it back, and drops what lands on a held lock rather than
   # queueing it, which also paces a touchpad's far denser deltas. Unmuting
   # on scroll spares turning the volume up and hearing nothing.
-  volumeStep = dir: "${utilLinux}/bin/flock -n \"$XDG_RUNTIME_DIR/bar-volume-scroll.lock\" sh -c '${wpctl} set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%${dir} && ${wpctl} set-mute @DEFAULT_AUDIO_SINK@ 0'";
+  volumeStep = dir: "${utilLinux}/bin/flock -n \"$XDG_RUNTIME_DIR/bar-volume-scroll.lock\" sh -c '${wpctl} set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%${dir} && ${wpctl} set-mute @DEFAULT_AUDIO_SINK@ 0'; ${detail} refresh volume";
 
   # waybar's battery glyphs, empty to full, spread evenly: 0-9% the first,
   # 90% and up the last. Profiles match the lowest `when` at or above the
@@ -354,7 +378,7 @@
       })
     ];
 
-    end =
+    end = lib.flatten (
       [
         (status "screenrec" 30000 {
           class = "mod pill";
@@ -368,18 +392,19 @@
         (handle "toggles" "")
         sep
 
-        (status "bluetooth" 30000 {
+        (detailed "bluetooth" (status "bluetooth" 30000 {
           on_click_left = run "tui" "bluetooth";
           on_click_right = run "bluetooth" "toggle";
-        })
+        }))
 
-        # Built-in: a click opens the mixer (output, mute, mic, per-app). Its
-        # one format serves the sink and the source label alike, so the mic
-        # would read as a second percentage; it lives in the popup instead.
-        {
+        # Built-in: a click opens the mixer (output, mute, mic, per-app), which
+        # is also where the percentage lives; the bar shows the level as one
+        # of three glyphs. The mic stays in the popup too: one format serves
+        # the sink and the source label alike.
+        (detailed "volume" {
           type = "volume";
           class = "mod";
-          format = "{percentage}% {icon}";
+          format = "{icon}";
           mute_format = "{icon}";
           show_sources = false;
           popup_orientation = "vertical";
@@ -402,13 +427,13 @@
               icons.volume = "";
             };
           };
-          on_click_right = "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle";
+          on_click_right = "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle; ${detail} refresh volume";
           on_click_middle = run "tui" "audio";
           on_scroll_up = volumeStep "+";
           on_scroll_down = volumeStep "-";
           smooth_scroll_speed = 10;
           inherit (popupHooks) on_mouse_enter on_mouse_exit;
-        }
+        })
 
         (streamed "mpris" {
           show_if = "#mpris_shown";
@@ -416,10 +441,10 @@
           on_click_right = run "mpris" "next";
         })
         sep
-        (status "network" 5000 {on_click_left = run "tui" "wifi";})
+        (detailed "network" (status "network" 5000 {on_click_left = run "tui" "wifi";}))
 
         # VPN: the toggles live in a popup.
-        {
+        (detailed "vpn" {
           type = "custom";
           name = "vpn";
           class = "mod";
@@ -443,19 +468,19 @@
                 ++ [(dropRow "drop-row danger" "✕" "disconnect all" (run "vpn" "disconnect-all"))];
             }
           ];
-        }
+        })
         sep
       ]
       # Battery and backlight, on the hosts that have them; their trailing
       # separator with them, or a desktop would show "| |".
       ++ lib.optionals isNotebook [
-        {
+        (detailed "battery" {
           type = "battery";
           class = "mod";
           inherit (popupHooks) on_mouse_enter on_mouse_exit;
           show_icon = false;
           use_default_profiles = false;
-          format = "{percentage}% ${lib.last batteryGlyphs}";
+          format = lib.last batteryGlyphs;
           profiles =
             lib.listToAttrs (map (b:
               lib.nameValuePair b.name {
@@ -463,7 +488,9 @@
                   percent = b.at;
                   charging = false;
                 };
-                format = "{percentage}% ${builtins.elemAt batteryGlyphs b.glyph}";
+                format =
+                  lib.optionalString (!lib.hasPrefix "level" b.name) "{percentage}% "
+                  + builtins.elemAt batteryGlyphs b.glyph;
               })
             batteryBands)
             // {
@@ -475,25 +502,30 @@
                 format = "{percentage}% 󰂄";
               };
             };
-        }
+        })
         # Built-in scroll, 1% a unit: a wheel notch is 1%, and a touchpad,
         # this host's usual input, moves it by the distance swiped.
-        {
+        (detailed "brightness" {
           type = "brightness";
           class = "mod";
+          # The built-in scroll sets the level; these only reread it for the
+          # label, once per notch as on the volume.
+          on_scroll_up = "${detail} refresh brightness";
+          on_scroll_down = "${detail} refresh brightness";
+          smooth_scroll_speed = 10;
           use_default_profiles = false;
-          format = "{percentage}% 󰃠";
+          format = "󰃠";
           profiles = {
             low = {
               when = 33;
-              format = "{percentage}% 󰃞";
+              format = "󰃞";
             };
             medium = {
               when = 66;
-              format = "{percentage}% 󰃟";
+              format = "󰃟";
             };
           };
-        }
+        })
         sep
       ]
       ++ [
@@ -502,7 +534,8 @@
           format = ["{cpu_percent:1}% " "{memory_percent:1.0}% "];
           on_click_left = run "tui" "monitor";
         }
-        (status "temp" 5000 {})
+        # Its number moves into the text from temp.nu's warning mark up.
+        (detailed "temp" (status "temp" 5000 {}))
         # The tray drawer's neighbours mark that the pointer left it
         # sideways; see drawer.nu `leave`.
         (sep // {on_mouse_enter = "${drawer} out tray";})
@@ -525,7 +558,8 @@
           on_click_left = run "tui" "calendar";
         }
         (button "power pill" "" (run "menu" "power"))
-      ];
+      ]
+    );
   };
 
   # Every ironvar the config reads gets a default, so nothing renders as a
@@ -546,7 +580,7 @@
   configFile =
     {
       ironvar_defaults = lib.genAttrs (lib.unique ironvarNames) (n:
-        if lib.hasSuffix "_open" n || lib.hasSuffix "_shown" n
+        if lib.any (s: lib.hasSuffix s n) ["_open" "_shown" "_hover"]
         then "false"
         else "");
     }
@@ -629,6 +663,14 @@
       color: @base03;
     }
 
+    /* The reading that slides out left of a hovered glyph: flush against
+       it, as the number sat when it was part of the module's own text. */
+    .detail {
+      padding: 0 0 0 5px;
+      margin: 0 -4px 0 5px;
+      min-height: 26px;
+    }
+
     .handle { color: @base03; }
     .handle:hover, .handle.pinned { color: @base05; }
 
@@ -641,9 +683,12 @@
     .tray .item:last-child { margin-right: 0; }
 
     .critical, .critical label { color: @base08; }
+    #bluetooth.off, #vpn.disconnected label { color: @base03; }
     /* Separated from sys_info's last label as sys_info spaces its own: 22px
-       between texts, where a .mod would otherwise sit 15px off. */
-    #temp { margin-left: 12px; }
+       between texts, where a .mod would otherwise sit 15px off. The reading
+       that slides out takes the gap over and gives it back on its right. */
+    #temp, #temp-detail { margin-left: 12px; }
+    #temp-detail { margin-right: -11px; }
     .warning, .warning label { color: @base0A; }
     .spotify-btn label { color: @base0B; }
 

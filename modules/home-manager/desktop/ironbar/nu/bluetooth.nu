@@ -70,25 +70,26 @@ def refresh [] {
 
 def status-json []: nothing -> string {
   if (not (powered?)) {
-    return ({text: "\u{f00b2} off", tooltip: "Bluetooth off", class: "off"} | to json --raw)
+    return ({text: "\u{f00b2}", tooltip: "Bluetooth off", detail: "off", class: "off"} | to json --raw)
   }
 
   let devs = (connected)
 
   if ($devs | is-empty) {
-    return ({text: "\u{f00af} on", tooltip: "Bluetooth on, nothing connected", class: "on"} | to json --raw)
+    return ({text: "\u{f00af}", tooltip: "Bluetooth on, nothing connected", detail: "on", class: "on"} | to json --raw)
   }
 
   let d = ($devs | get 0)
   let batt = (battery $d.mac)
   let text = if $batt == null {
-    $"\u{f00b1} ($d.alias)"
+    $"\u{f00b1}"
   } else {
-    $"\u{f00b1} ($d.alias) ($batt)%"
+    $"\u{f00b1} ($batt)%"
   }
 
   {
     text: $text
+    detail: $d.alias
     # waybar's tooltip enumerates every connected device with its address.
     tooltip: ($devs | each {|x| $"($x.alias)\t($x.mac)" } | str join "\n")
     class: "connected"
