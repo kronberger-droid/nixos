@@ -11,7 +11,9 @@
       pkgs.xdg-desktop-portal-gnome
     ];
     config = {
-      niri = {
+      # Forced: nixpkgs' `programs.niri` writes its own `niri` entry (gnome
+      # first, Secret on gnome-keyring), and this one replaces it whole.
+      niri = lib.mkForce {
         default = ["gtk"];
         "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
         # gnome backend implements niri's per-window screencast picker;
@@ -38,19 +40,45 @@
   security.pam.services.veila = {};
 
   programs = {
-    niri.enable = true;
-    niri.package = pkgs.niri-unstable;
+    # nixpkgs' module: the session, niri's user units, polkit and portals.
+    # `pkgs.niri` is the fork's build (see the niri input in flake.nix).
+    niri = {
+      enable = true;
+      package = pkgs.niri;
+      # Only registers Nautilus as the gnome portal's file chooser. The
+      # chooser here is gtk's (portal config above), so it would only add
+      # Nautilus to the closure.
+      useNautilus = false;
+    };
     xwayland.enable = true;
     dconf.enable = true;
     seahorse.enable = true;
   };
 
-  # niri-flake hardcodes polkit-kde-agent as the authentication agent, with
-  # no option to pick another: KDE Frameworks and breeze-icons for one
-  # password dialog. soteria is the same agent on GTK 4, which ironbar and
-  # loupe already keep in the closure.
-  systemd.user.services.niri-flake-polkit.serviceConfig.ExecStart =
-    lib.mkForce "${pkgs.soteria}/bin/soteria";
+  # nixpkgs' wayland session sets this, so that systemd starts every XDG
+  # autostart entry when no desktop environment would. Nothing here relies on
+  # those: what should run at login is a user unit or niri's
+  # `spawn-at-startup`, and an autostart entry a package drops in would
+  # otherwise start behind its back.
+  services.xserver.desktopManager.runXdgAutostartIfNone = false;
+
+  # niri ships no polkit authentication agent and nixpkgs' module starts
+  # none, so without this no password prompt ever appears. soteria rather
+  # than polkit-kde-agent: the same dialog on GTK 4, which ironbar and loupe
+  # already keep in the closure, instead of KDE Frameworks and breeze-icons.
+  systemd.user.services.polkit-soteria = {
+    description = "PolicyKit authentication agent";
+    wantedBy = ["niri.service"];
+    after = ["graphical-session.target"];
+    partOf = ["graphical-session.target"];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.soteria}/bin/soteria";
+      Restart = "on-failure";
+      RestartSec = 1;
+      TimeoutStopSec = 10;
+    };
+  };
 
   hardware = {
     bluetooth = {

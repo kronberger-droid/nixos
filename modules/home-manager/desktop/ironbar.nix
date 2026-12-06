@@ -375,10 +375,11 @@
   # The scroll runs columns.nu, which needs niri's config once more with the
   # focus warp taken out; see there. `/-` is KDL for "skip this node". The
   # grep fails the build if the setting is ever renamed or dropped, since a
-  # copy that still warps would look like a bar bug.
-  niri = lib.getExe config.programs.niri.package;
+  # copy that still warps would look like a bar bug. The generator indents
+  # with tabs, hence any whitespace.
+  niri = lib.getExe config.wayland.windowManager.niri.package;
   niriNoWarp = pkgs.runCommand "niri-no-warp.kdl" {} ''
-    sed 's|^\( *\)warp-mouse-to-focus|\1/-warp-mouse-to-focus|' ${config.programs.niri.finalConfigFile} > $out
+    sed 's|^\([[:space:]]*\)warp-mouse-to-focus|\1/-warp-mouse-to-focus|' ${config.xdg.configFile."niri/config.kdl".source} > $out
     grep -q '/-warp-mouse-to-focus' $out
     ${niri} validate -c $out
   '';
@@ -887,7 +888,7 @@ in {
       # from niri's own block so the two cannot drift.
       Environment =
         lib.mapAttrsToList (n: v: "${n}=${v}")
-        (lib.filterAttrs (_: v: v != null) config.programs.niri.settings.environment);
+        (lib.filterAttrs (_: v: v != null) config.wayland.windowManager.niri.settings.environment);
       Restart = "on-failure";
     };
     Install.WantedBy = ["graphical-session.target"];

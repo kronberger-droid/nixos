@@ -149,31 +149,22 @@
     # Declarative Flathub apps (home-manager/apps/flatpak.nix). `latest`
     # tracks the newest release tag rather than main.
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
-    niri-src = {
-      url = "github:kronberger-droid/niri";
-      flake = false;
-    };
-    # epireyn's fork, not sodiboo's original. sodiboo's last human commit is
-    # 2026-01-04 (c991f50d); everything since is the lockfile bot, and 74
-    # issues sit open. That staleness is what broke us: sodiboo pinned
-    # libdisplay-info 0.2.0 in dc61e1e6 and never followed nixpkgs to _0_3,
-    # so the 2026-08-05 removal of the alias was a hard eval error. The fork
-    # fixed exactly that on 2026-07-30 (2a55039d), a week before it hit us.
-    # Same input names and same outputs, so this is a URL swap.
-    # If this fork goes quiet too, the exit is home-manager's own
-    # `wayland.windowManager.niri`, but its `settings` is an untyped KDL
-    # serializer, so that's a rewrite of desktop/niri.nix, not a swap.
+    # niri from my fork's `main`: upstream main plus the spawn rules and the
+    # `CursorPosition` request, neither merged upstream yet. Go back to
+    # `github:niri-wm/niri` once they land.
+    #
+    # Consumed as a flake, like nushell: niri's own `flake.nix` carries the
+    # build recipe in the same commits as the code, so a new build dependency
+    # cannot drift away from it. niri-flake used to sit in between and broke
+    # us exactly that way, pinning libdisplay-info 0.2 after nixpkgs dropped
+    # it. Its modules are gone too: the system side is nixpkgs'
+    # `programs.niri` (system/desktop/desktop.nix), the config home-manager's
+    # `wayland.windowManager.niri` (home-manager/desktop/niri.nix), so every
+    # niri option is usable the day it lands instead of when a schema learns
+    # it.
     niri = {
-      url = "github:epireyn/niri-flake";
+      url = "github:kronberger-droid/niri";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.nixpkgs-stable.follows = "nixpkgs";
-      inputs.niri-unstable.follows = "niri-src";
-      # Nothing here uses niri-stable, but the overlay defines it regardless,
-      # and niri-flake resolves cargo git dependencies with
-      # `allowBuiltinFetchGit`, i.e. at evaluation time. Two source trees meant
-      # two Cargo.locks and thus smithay fetched twice on every eval. Pointing
-      # stable at the same tree collapses that to one.
-      inputs.niri-stable.follows = "niri-src";
     };
     # Self-hosted NixOS module for the parts of the oo7 secret-service stack
     # nixpkgs' own `services.oo7` (enable only: daemon, D-Bus, cap wrapper,
@@ -366,11 +357,11 @@
         modules =
           [
             ./hosts/${hostname}/configuration.nix
-            inputs.niri.nixosModules.niri
             {
               nixpkgs.overlays =
                 [
-                  inputs.niri.overlays.niri
+                  # `niri`, built by the fork's own recipe against our nixpkgs.
+                  inputs.niri.overlays.default
                 ]
                 ++ commonOverlays system
                 ++ [
@@ -383,7 +374,7 @@
                     # Fixed in 1.31.901/1.32.0; the version gate drops the patch
                     # once nixpkgs gets there. Scoped to niri because a global
                     # override would rebuild qtbase and everything above it.
-                    niri-unstable = prev.niri-unstable.override {
+                    niri = prev.niri.override {
                       libinput = prev.libinput.overrideAttrs (old: {
                         patches =
                           (old.patches or [])
@@ -393,10 +384,6 @@
                           });
                       });
                     };
-                    # Make pkgs.niri resolve to the same fork build — collapses
-                    # the closure so scripts using `pkgs.niri/bin/niri msg` don't
-                    # pull in a parallel nixpkgs niri build.
-                    niri = final.niri-unstable;
                   })
                   (_: _: {
                     # Unmodified, so helix.cachix.org hits; see the helix input.

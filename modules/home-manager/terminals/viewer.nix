@@ -75,11 +75,15 @@ in {
   home.packages = [show];
 
   # Shows up where the work is, without stealing focus from it.
-  programs.niri.settings.window-rules = lib.mkIf (config.programs ? niri) [
+  # mkBefore: ahead of desktop/niri.nix's rules, so any of those that sets
+  # the same property for this window still wins.
+  wayland.windowManager.niri.settings._children = lib.mkIf config.wayland.windowManager.niri.enable (lib.mkBefore [
     {
-      matches = [{app-id = "^${appId}$";}];
-      open-focused = false;
-      default-column-width = {proportion = 0.5;};
+      window-rule = {
+        match._props.app-id = "^${appId}$";
+        open-focused = false;
+        default-column-width.proportion = 0.5;
+      };
     }
-  ];
+  ]);
 }
