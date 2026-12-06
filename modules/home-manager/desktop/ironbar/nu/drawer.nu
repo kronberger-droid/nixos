@@ -27,7 +27,6 @@
 use "@barLib@" *
 
 const MENUS = '@menuDrawers@'
-const BAR_HEIGHT = "@barHeight@"
 
 # Long enough to cross the gap between two members, short enough that
 # leaving reads as immediate.
@@ -36,7 +35,7 @@ const DEBOUNCE = 150ms
 # How a menu drawer's leave is watched; see `leave`. MENU_REACH is how far
 # from the tray, sideways and down, a menu can hang.
 const WATCH_EVERY = 150ms
-const WATCH_FOR = 2min
+const WATCH_FOR = 30sec
 const MENU_REACH = {x: 220, y: 350}
 
 # niri is called bare, as scratchpad.nu does: this only runs inside its
@@ -109,18 +108,19 @@ def "main leave" [name: string, member: string, seq: int] {
   # A tray icon's menu is a popover that grabs the pointer, so the bar reads
   # a leave the moment it opens, with the pointer still on the icon, and
   # again as the pointer moves down into it. Collapsing on either would take
-  # the menu with it, and no single moment tells a menu from leaving. So
-  # this watches until the pointer settles the question: back in the
-  # drawer, it stays open; into a neighbour (`main out`), or off the bar and
-  # well clear of where a menu hangs, it closes. Anything else, the pointer
-  # on the icon or in the menu, keeps it open.
+  # the menu with it, and ironbar tells nothing outside itself that a menu
+  # is open. So this watches until the pointer settles the question: back
+  # in the drawer, it stays open; into a neighbour (`main out`), or more
+  # than a menu's reach from where it left, on the bar or below it, it
+  # closes. Anything else, the pointer on the icon or in the menu, keeps it
+  # open for up to WATCH_FOR, which is also how long a pointer parked just
+  # under the tray holds it.
   let from = (cursor)
-  let height = ($BAR_HEIGHT | into int)
   for _ in 1..($WATCH_FOR // $WATCH_EVERY) {
     if (reentered $name $member $seq) { return }
     if (gone-out $name) { close $name; return }
     let at = (cursor)
-    if $at != null and $from != null and $at.y >= $height {
+    if $at != null and $from != null {
       if ($at.x - $from.x | math abs) > $MENU_REACH.x or $at.y > $MENU_REACH.y {
         close $name
         return

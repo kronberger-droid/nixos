@@ -65,7 +65,6 @@
     inherit barLib;
     # Drawers whose members open menus that must not collapse them.
     menuDrawers = builtins.toJSON ["tray"];
-    barHeight = toString bar.height;
   };
   # Every bar shares this name, so popup.nu can hide popups over IPC without
   # knowing which output's bar it is.
