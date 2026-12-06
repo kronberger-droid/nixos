@@ -802,14 +802,24 @@
         "type": "github"
       }
     },
-    "nushell-src": {
-      "flake": false,
+    "nushell": {
+      "inputs": {
+        "crane": [
+          "crane"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rust-overlay": [
+          "rust-overlay"
+        ]
+      },
       "locked": {
-        "lastModified": 1796321847,
-        "narHash": "sha256-oNxDYyboDKI4vkC/bxHzqhpuVJf+xZpFioBRFfWm3tw=",
+        "lastModified": 1796566169,
+        "narHash": "sha256-GzS7J1g2NwrbQDMoRom5DXmiUmt6qaIgWrVkZvfXWsc=",
         "owner": "kronberger-droid",
         "repo": "nushell",
-        "rev": "7df13fab1f6d1b40cb56bd7c3af25d2d00290b9a",
+        "rev": "a365e1d68fb86ea694fb50d1b739360a02d1244d",
         "type": "github"
       },
       "original": {
@@ -934,7 +944,7 @@
         "nixpkgs-scx": "nixpkgs-scx",
         "nixpkgs-zotero": "nixpkgs-zotero",
         "nu-scripts": "nu-scripts",
-        "nushell-src": "nushell-src",
+        "nushell": "nushell",
         "oo7-nixos": "oo7-nixos",
         "rio-upstream": "rio-upstream",
         "rust-overlay": "rust-overlay_2",

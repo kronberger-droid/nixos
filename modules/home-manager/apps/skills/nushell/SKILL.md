@@ -14,7 +14,7 @@ when_to_use: >-
 
 Martin scripts in Nushell, not Python. The Bash tool runs bash, so every nu
 snippet goes through `nu`. Nu moves fast and this machine runs a build of
-upstream main (flake input `nushell-src`, no ref), so old tutorials and your
+upstream main (flake input `nushell`, no ref), so old tutorials and your
 memory are unreliable. When a flag is in doubt, run `nu -n -c 'help <cmd>'`.
 
 ## Where to look

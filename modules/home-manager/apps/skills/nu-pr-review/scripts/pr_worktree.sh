@@ -41,7 +41,7 @@ else
 fi
 echo "worktree: $WT at $(git -C "$WT" log -1 --format='%h %s')"
 
-BEFORE=$(command -v nu) # the installed nu, which is upstream main (flake input nushell-src)
+BEFORE=$(command -v nu) # the installed nu, which is upstream main (flake input nushell)
 echo "before: $BEFORE $($BEFORE -n -c 'version | $"($in.version) commit ($in.commit_hash | str substring 0..8)"'), upstream main is $(git -C "$SRC" rev-parse --short=9 upstream/main)"
 [ "$R" = nushell/nushell ] || exit 0
 

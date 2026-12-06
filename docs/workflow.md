@@ -118,7 +118,7 @@ By hand:
 
 ```nu
 nix flake update                  # everything
-nix flake update nushell-src      # one input
+nix flake update nushell          # one input
 flake -u                          # everything, then switch
 ```
 

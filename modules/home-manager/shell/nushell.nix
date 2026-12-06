@@ -7,9 +7,11 @@
   ...
 }: let
   hasTerminal = options ? terminal;
-  # The nushell overlay's plugin, absent from a package set that does not
-  # carry that overlay's nushell (droid). It decides who draws the prompt.
-  hasGstat = pkgs ? nu_plugin_gstat;
+  # Whether `nushellPlugins.gstat` is the nushell overlay's plugin, built from
+  # the same source as the shell. `nushellCrane` is what only that overlay
+  # adds: a package set without it (droid) still has nixpkgs' gstat, which
+  # the shell would turn away. It decides who draws the prompt.
+  hasGstat = pkgs ? nushellCrane;
 
   # The vault lives in `vault.path` (apps/obsidian.nix), declared only for
   # users that import the apps tree; the server and droid users fall back to
@@ -721,11 +723,11 @@ in {
     environmentVariables.LS_COLORS = lsColors;
 
     # Git status for a prompt in one call to a process that stays up, instead
-    # of spawning git. Guarded since the package only exists where the nushell
-    # overlay provides it (not on droid, see nushell-overlay.nix). The
+    # of spawning git. Guarded since the plugin only matches the shell where the
+    # nushell overlay builds both (not on droid, see nushell-overlay.nix). The
     # registry this writes is a store path, so `plugin add` by hand fails
     # with a read-only error: add plugins here.
-    plugins = lib.optionals hasGstat [pkgs.nu_plugin_gstat];
+    plugins = lib.optionals hasGstat [pkgs.nushellPlugins.gstat];
 
     extraEnv = builtins.readFile ./nushell/extra_env.nu;
 
