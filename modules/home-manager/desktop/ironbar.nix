@@ -121,6 +121,8 @@
       siebPower = pkgs.writeShellScript "sieb-power" "exec ${lib.escapeShellArgs config.sieb.commands.power}";
     };
     temp = {};
+    cpu = {};
+    ram = {};
     network = {inherit (pkgs) iproute2;};
     vpn = {
       inherit bridge barLib;
@@ -571,11 +573,11 @@
         sep
       ]
       ++ [
-        {
-          type = "sys_info";
-          format = ["{cpu_percent:1}% " "{memory_percent:1.0}% "];
-          on_click_left = run "tui" "monitor";
-        }
+        # Status scripts, not sys_info, which has no state class to colour
+        # with. The load is always spelled out; memory and the temperature
+        # show a glyph until their warning mark and the reading on hover.
+        (status "cpu" 5000 {on_click_left = run "tui" "monitor";})
+        (detailed "ram" (status "ram" 5000 {on_click_left = run "tui" "monitor";}))
         # Its number moves into the text from temp.nu's warning mark up.
         (detailed "temp" (status "temp" 5000 {}))
         # The tray drawer's neighbours mark that the pointer left it
@@ -692,13 +694,6 @@
       color: @base03;
     }
 
-    /* No margin: sys_info's labels already sit ~12px apart, which with the
-       padding comes to the 22px between the other modules. */
-    .sysinfo .item {
-      padding: 0 5px;
-      min-height: 26px;
-    }
-
     .sep {
       padding: 0 2px;
       margin: 0;
@@ -728,11 +723,6 @@
 
     .critical, .critical label { color: @base08; }
     #bluetooth.off, #vpn.disconnected label { color: @base03; }
-    /* Separated from sys_info's last label as sys_info spaces its own: 22px
-       between texts, where a .mod would otherwise sit 15px off. The reading
-       that slides out takes the gap over and gives it back on its right. */
-    #temp, #temp-detail { margin-left: 12px; }
-    #temp-detail { margin-right: -11px; }
     .warning, .warning label { color: @base0A; }
     .spotify-btn label { color: @base0B; }
 
