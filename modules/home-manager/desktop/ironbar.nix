@@ -780,7 +780,10 @@
     ${lib.concatMapStringsSep ", " (c: "${c} label") (batteryClasses "critical")} { color: @base08; }
     ${lib.concatMapStringsSep ", " (c: "${c} label") (batteryClasses "warning")} { color: @base0A; }
 
-    tooltip {
+    /* GTK4 gives the tooltip node `.background` too, and a class outranks
+       a bare `tooltip`, so the transparent rule above won wherever this
+       sat in the file. */
+    tooltip.background {
       background-color: @base00;
       border-radius: 6px;
       padding: 4px 8px;
