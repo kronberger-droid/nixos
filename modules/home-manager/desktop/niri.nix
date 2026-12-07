@@ -519,7 +519,6 @@ in {
         # Mod tapped on its own. A release bind fires only if nothing else
         # was pressed while Mod was held, so every Mod+key bind still works,
         # and applications still see the Mod press and release.
-        "${modifier}".release.toggle-overview = {};
         "${modifier}+Shift+Slash".show-hotkey-overlay = {};
         "${modifier}+Escape" = {
           _props.allow-inhibiting = false;
