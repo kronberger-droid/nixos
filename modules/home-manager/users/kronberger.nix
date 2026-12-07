@@ -56,6 +56,20 @@ in {
         };
       };
 
+      # TU Wien GitLab for Claude Code, read and write: GitLab's own MCP
+      # server, built into the instance. Here rather than in
+      # claude-settings.nix for the same reason as colab: it acts as this
+      # user, and the sandbox account and the homeserver must not get it.
+      #
+      # No secret to manage. Claude Code registers itself through the
+      # instance's dynamic OAuth client registration on the first `/mcp`
+      # login and keeps the token in its own credential store, not in
+      # ~/.claude.json. Writes still pass Claude Code's permission prompts.
+      claude.mcpServers.gitlab = {
+        type = "http";
+        url = "https://gitlab.tuwien.ac.at/api/v4/mcp";
+      };
+
       # The one terminal that gets installed and configured (terminals/*.nix
       # are gated on this).
       terminal.emulator = "rio";

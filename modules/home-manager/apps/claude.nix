@@ -449,12 +449,18 @@
     defaultToAgentsView = true;
 
     mcpServers = lib.mapAttrs (_: server:
-      {
-        type = "stdio";
-        command = server.command;
+      if server.type == "http"
+      then {
+        type = "http";
+        url = server.url;
       }
-      // lib.optionalAttrs (server.args != []) {args = server.args;}
-      // lib.optionalAttrs (server.env != {}) {env = server.env;})
+      else
+        {
+          type = "stdio";
+          command = server.command;
+        }
+        // lib.optionalAttrs (server.args != []) {args = server.args;}
+        // lib.optionalAttrs (server.env != {}) {env = server.env;})
     cfg.mcpServers;
   };
   globalConfigJson = builtins.toJSON globalConfigToMerge;
@@ -516,9 +522,24 @@ in {
     mcpServers = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule {
         options = {
+          type = lib.mkOption {
+            type = lib.types.enum ["stdio" "http"];
+            default = "stdio";
+            description = ''
+              Transport. `stdio` runs `command` locally; `http` connects to a
+              remote server at `url`, and Claude Code handles its OAuth login
+              (`/mcp`) and keeps the token in its own credential store.
+            '';
+          };
+          url = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Endpoint of an `http` server.";
+          };
           command = lib.mkOption {
-            type = lib.types.str;
-            description = "Command to run the MCP server.";
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Command to run a `stdio` server.";
           };
           args = lib.mkOption {
             type = lib.types.listOf lib.types.str;
@@ -538,6 +559,16 @@ in {
   };
 
   config = lib.mkIf hasAnyConfig {
+    assertions =
+      lib.mapAttrsToList (name: server: {
+        assertion =
+          if server.type == "http"
+          then server.url != null && server.command == null && server.args == [] && server.env == {}
+          else server.command != null && server.url == null;
+        message = "claude.mcpServers.${name}: a stdio server takes command (and args, env), an http server takes url alone.";
+      })
+      cfg.mcpServers;
+
     home.file = lib.mkMerge [
       # Global CLAUDE.md instructions
       (lib.mkIf (cfg.claudeMd != "") {
