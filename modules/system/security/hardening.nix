@@ -184,6 +184,10 @@
       Defaults timestamp_timeout=5
       Defaults passwd_timeout=1
       Defaults use_pty
+      # env_reset drops EDITOR, so `sudo agenix -e` had no editor to open.
+      # Root runs whatever these name, which only someone holding my sudo
+      # password can set for it.
+      Defaults env_keep += "EDITOR VISUAL"
     '';
   };
 
