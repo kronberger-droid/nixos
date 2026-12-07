@@ -49,11 +49,19 @@ in {
   # Contents: the bare password, one line.
   "tuwien-mail-password.age".publicKeys = for workstations;
   # Fine-grained PAT for the Claude Code sandbox account
-  # (modules/system/security/agent-sandbox.nix). Contents: the bare token,
-  # one line. Scope it on GitHub to the repositories the agent may push to,
-  # contents read/write and nothing else; it is the only GitHub credential
-  # that account holds, so widening it widens the sandbox.
+  # (modules/system/security/agent-sandbox.nix), GH_TOKEN for `gh`, git and
+  # the github plugin. Resource owner my account, all of my repositories;
+  # contents and pull requests read/write, actions and commit statuses read,
+  # nothing else. A ruleset requiring a PR on main is what keeps it to
+  # branches. Contents: the bare token, one line.
   "claude-github-token.age".publicKeys = for workstations;
+  # The workstation sandbox's PAT on the nushell org: nushell/nushell,
+  # nushell/reedline and nushell/nu_scripts; pull requests and issues
+  # read/write, no contents, short expiry. Only the `github-nushell` MCP
+  # server reads it (users/claude.nix), through a headers helper, so it is
+  # never in the environment. The homeserver keeps its own narrower one
+  # below. Contents: the bare token, one line.
+  "claude-nushell-token.age".publicKeys = for workstations;
   # The homeserver sandbox's own fine-grained PAT, apart from the one above
   # so the always-on, remotely reachable sandbox can be revoked alone. All
   # of my repositories; contents, pull requests and issues read/write; no

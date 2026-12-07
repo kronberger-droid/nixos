@@ -246,26 +246,33 @@
     ]
     # The GitHub MCP server's write half, tool by tool: it has no wildcard
     # form, and naming the whole server would drag every search_/get_/list_
-    # read into the prompt with them.
-    ++ map (tool: "mcp__plugin_github_github__${tool}") [
-      "add_comment_to_pending_review"
-      "add_issue_comment"
-      "add_reply_to_pull_request_comment"
-      "create_branch"
-      "create_or_update_file"
-      "create_pull_request"
-      "create_repository"
-      "delete_file"
-      "delete_repository"
-      "fork_repository"
-      "issue_write"
-      "merge_pull_request"
-      "pull_request_review_write"
-      "push_files"
-      "sub_issue_write"
-      "update_pull_request"
-      "update_pull_request_branch"
+    # read into the prompt with them. Both connections get the list: the
+    # plugin's on my account's token, and the sandbox's `github-nushell` on
+    # the nushell org's (users/claude.nix).
+    ++ lib.concatMap (server: map (tool: "mcp__${server}__${tool}") githubWriteTools) [
+      "plugin_github_github"
+      "github-nushell"
     ];
+
+  githubWriteTools = [
+    "add_comment_to_pending_review"
+    "add_issue_comment"
+    "add_reply_to_pull_request_comment"
+    "create_branch"
+    "create_or_update_file"
+    "create_pull_request"
+    "create_repository"
+    "delete_file"
+    "delete_repository"
+    "fork_repository"
+    "issue_write"
+    "merge_pull_request"
+    "pull_request_review_write"
+    "push_files"
+    "sub_issue_write"
+    "update_pull_request"
+    "update_pull_request_branch"
+  ];
 
   # PreToolUse hook on Bash. Two jobs, both keyed off the command text:
   #
@@ -450,10 +457,13 @@
 
     mcpServers = lib.mapAttrs (_: server:
       if server.type == "http"
-      then {
-        type = "http";
-        url = server.url;
-      }
+      then
+        {
+          type = "http";
+          url = server.url;
+        }
+        // lib.optionalAttrs (server.headers != {}) {headers = server.headers;}
+        // lib.optionalAttrs (server.headersHelper != null) {headersHelper = server.headersHelper;}
       else
         {
           type = "stdio";
@@ -551,6 +561,21 @@ in {
             default = {};
             description = "Environment variables for the MCP server.";
           };
+          headers = lib.mkOption {
+            type = lib.types.attrsOf lib.types.str;
+            default = {};
+            description = "Static request headers of an `http` server.";
+          };
+          headersHelper = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = ''
+              Command Claude Code runs when it connects to an `http` server,
+              printing a JSON object of headers to add. For credentials: the
+              secret is read at connect time and never sits in the session's
+              environment, where every Bash command would inherit it.
+            '';
+          };
         };
       });
       default = {};
@@ -564,8 +589,8 @@ in {
         assertion =
           if server.type == "http"
           then server.url != null && server.command == null && server.args == [] && server.env == {}
-          else server.command != null && server.url == null;
-        message = "claude.mcpServers.${name}: a stdio server takes command (and args, env), an http server takes url alone.";
+          else server.command != null && server.url == null && server.headers == {} && server.headersHelper == null;
+        message = "claude.mcpServers.${name}: a stdio server takes command (and args, env), an http server takes url (and headers, headersHelper).";
       })
       cfg.mcpServers;
 

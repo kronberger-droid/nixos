@@ -57,6 +57,25 @@
     # credential helper (on by default) hands that to git for https pushes.
     programs.gh.settings.git_protocol = lib.mkForce "https";
 
+    # A second connection to GitHub's MCP server, on the nushell org's token,
+    # next to the github plugin on my account's, for reviews, comments and
+    # issue replies on nushell/*. The helper reads the token at
+    # connect time, so it never sits in the environment of the session's
+    # commands. Opening and merging PRs upstream stay with me, so those tools
+    # are cut from this connection. The cut is config this account can
+    # edit; the token's scope is the wall.
+    claude.mcpServers.github-nushell = lib.mkIf (config.age.secrets ? claude-nushell-token) {
+      type = "http";
+      url = "https://api.githubcopilot.com/mcp/";
+      headers = {
+        X-MCP-Toolsets = "pull_requests,issues";
+        X-MCP-Exclude-Tools = "create_pull_request,merge_pull_request,update_pull_request,update_pull_request_branch,request_copilot_review";
+      };
+      headersHelper = toString (pkgs.writeShellScript "github-nushell-headers" ''
+        printf '{"Authorization":"Bearer %s"}' "$(< ${config.age.secrets.claude-nushell-token.path})"
+      '');
+    };
+
     # The agent edits through its own tools, but Claude Code's Ctrl+G and
     # reedline's buffer editor run `$EDITOR` under this uid, and that is me
     # typing. Without the module they got the system `hx` with no config.

@@ -71,6 +71,11 @@ in {
     // lib.optionalAttrs
     (config.security.agentSandbox.enable && builtins.pathExists "${inputs.self}/secrets/claude-github-token.age")
     {claude-github-token = mkSecret "claude" "claude-github-token";}
+    # Its token on the nushell org, read only by the `github-nushell` MCP
+    # server's headers helper (users/claude.nix). Gated the same way.
+    // lib.optionalAttrs
+    (config.security.agentSandbox.enable && builtins.pathExists "${inputs.self}/secrets/claude-nushell-token.age")
+    {claude-nushell-token = mkSecret "claude" "claude-nushell-token";}
     # This host's rbw device_id, linked into place by apps/bitwarden.nix, so
     # a reinstall is the device Bitwarden already knows and needs no
     # `rbw register`. Per host, so the name differs from the file; gated on

@@ -17,10 +17,15 @@ from what this account holds.
   the base is `origin`. Either way `git fetch` first and branch off the remote
   ref (`git switch -c <branch> origin/main`): nothing keeps the local `main`
   of these clones current, and a branch cut from it carries stale history
-  into my merge. `GH_TOKEN` is a fine-grained token on my
-  account, granted repo by repo: it reads public upstreams but writes only to
-  my repos, and a 403 or "not found" on one of mine means it isn't granted yet.
-  Tell me which repo to add.
+  into my merge.
+- **GitHub** speaks with two tokens. `GH_TOKEN`, on my account and all my
+  repos, serves `gh`, git pushes and the github plugin's tools. The
+  `github-nushell` MCP server holds the nushell org's token, for reviews,
+  comments and issue replies on `nushell/*`; the `nu-pr-review` script reads
+  that token itself for `nushell/*` repos. Use whichever of `gh` and MCP fits,
+  with the token that fits the repo. A review upstream stays pending: I
+  submit it. PRs into `nushell/*` I open, from the `gh pr create` line you
+  hand me.
 - **A session that starts in my home** (`/home/kronberger/Projects/...`) works
   in the mirrored path under `/home/claude/Projects` instead, cloning it there
   first if it is missing. My checkout is for reading only.
@@ -93,4 +98,6 @@ these rules:
 On the homeserver `GH_TOKEN` is that host's own token and covers every repo
 on my account, so there is no repo to ask me to add. It still cannot touch
 workflows or repo settings, and `main` on the repos that matter takes a PR:
-push a branch and open the PR, never push to `main`.
+push a branch and open the PR, never push to `main`. There is no
+`github-nushell` server on the homeserver: beyond the issue sweep's own
+posting scripts, upstream writes wait for a workstation session.
