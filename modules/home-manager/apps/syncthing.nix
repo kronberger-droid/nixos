@@ -79,7 +79,7 @@ in
           # the vault's reason above. No versioning, since everything in it is
           # deleted by age and a copy kept for a month would defeat that.
           "claude-outbox" = {
-            path = "~/Documents/claude-outbox";
+            path = "~/Public/claude-outbox";
             devices = builtins.attrNames otherDevices;
             ignorePerms = true;
           };

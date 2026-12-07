@@ -87,10 +87,10 @@
   # The outbox: PR and issue drafts, handoffs between sessions, anything
   # with an end date. The vault used to take these for want of another place
   # that both accounts reach and that outlives the job directory, and kept
-  # them for good. Inside ~/Documents on the primary side, where he looks
-  # for files, as a syncthing folder of its own (`claude-outbox` in both
-  # syncthing modules; the documents folder ignores the path).
-  outboxSrc = "${primaryHome}/Documents/claude-outbox";
+  # them for good. Inside ~/Public on the primary side, the place for what
+  # crosses the boundary between the two accounts, as a syncthing folder of
+  # its own (`claude-outbox` in both syncthing modules).
+  outboxSrc = "${primaryHome}/Public/claude-outbox";
   outboxDst = "${home}/outbox";
   # How long a file stays after its last change, by mtime alone. Not atime:
   # syncthing does not carry it, so a host that never opened a draft would
@@ -296,6 +296,7 @@ in {
       in {
         "${primary.home}/Documents" = owned;
         "${primary.home}/Documents/notes" = owned;
+        "${primary.home}/Public" = owned;
         ${vaultSrc} = owned;
         # Source of the read-only mount further down, made by root the same
         # way on a home with no vault yet. home-manager links snippets into

@@ -37,7 +37,7 @@ from what this account holds.
   need: a draft for GitHub, a handoff to a later session, a status note.
   Syncthing carries it to my other machines, and a file is deleted a day
   after its last change. What has to outlast that is durable: it belongs in
-  the vault. I see the outbox as `~/Documents/claude-outbox`.
+  the vault. I see the outbox as `~/Public/claude-outbox`.
 - **Something closed that the task needs** (a file in my home, a log of
   root's, the journal) is asked for, never worked around:
   `claude-sandbox-request <path> [span] [reason]`, run as soon as the task
