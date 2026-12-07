@@ -80,9 +80,14 @@ cannot prove stays in the worktree, and each refusal costs a round trip. Write
 commands it can verify:
 
 - The cwd already is the worktree. Run commands there directly.
-- Edit files with Edit and Write.
+- Edit files with Edit and Write, appends and line inserts included. A
+  `cat >> file <<EOF`, a `sed -i '<n>r file'` or a `python3 -` script that
+  edits a file gets refused.
 - One plain command per Bash call with literal arguments. Shell variables or
-  `$(...)` as operands, loops, heredocs, `git -C` and `nu -c` all get refused.
+  `$(...)` as operands, loops, heredocs, `git -C`, `nu -c` and
+  `nix-shell --run "<cmd>"` all get refused.
+- EnterWorktree enters only worktrees of the repo the session started in.
+  Work on another repo belongs in a session started there.
 - Anything multi-step goes in a script under `$CLAUDE_JOB_DIR/tmp/`, run as
   `sh <file>`.
 - The guard reads `nix eval` as shell `eval`. Check a Nix change with

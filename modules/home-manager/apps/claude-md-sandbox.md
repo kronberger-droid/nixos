@@ -21,6 +21,9 @@ from what this account holds.
   account, granted repo by repo: it reads public upstreams but writes only to
   my repos, and a 403 or "not found" on one of mine means it isn't granted yet.
   Tell me which repo to add.
+- **A session that starts in my home** (`/home/kronberger/Projects/...`) works
+  in the mirrored path under `/home/claude/Projects` instead, cloning it there
+  first if it is missing. My checkout is for reading only.
 - **Handing work back** means a commit on a branch in that checkout, reported
   to me as path plus branch. I fetch from that path as a local remote and
   review, so work left uncommitted never reaches me. Pushes and PRs still go
@@ -32,7 +35,9 @@ from what this account holds.
   the vault. I see the outbox as `~/Documents/claude-outbox`.
 - **Something closed that the task needs** (a file in my home, a log of
   root's, the journal) is asked for, never worked around:
-  `claude-sandbox-request <path> [span] [reason]`. I get a prompt with the
+  `claude-sandbox-request <path> [span] [reason]`, run as soon as the task
+  needs the path: it is closed by design, so trying it first only confirms
+  that. I get a prompt with the
   path and your reason; on a yes it appears read-only under
   `/run/claude-sandbox-grants/` for the span (default 30m, at most 4h) and the
   command prints where. `@journal:<unit>` and `@journal-boot` give a copy of
