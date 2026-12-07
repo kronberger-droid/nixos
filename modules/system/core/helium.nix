@@ -41,4 +41,17 @@
         };
     })
   ];
+
+  # Helium keeps unbranded Chromium's policy dir, /etc/chromium/policies, so
+  # the chromium module's policy files reach it. `enable` writes only those
+  # files, it does not install Chromium. Forcelisted extensions cannot be
+  # removed or disabled from the browser UI.
+  programs.chromium = {
+    enable = true;
+    extensions = [
+      "nngceckbapebfimnlniiiahkandclblb" # Bitwarden
+      "ekhagklcjbdpajgpjgmbionohlpdbjgc" # Zotero Connector
+      "eimadpbcbfnmbkopoojfekhnkhdbieeh" # Dark Reader
+    ];
+  };
 }
