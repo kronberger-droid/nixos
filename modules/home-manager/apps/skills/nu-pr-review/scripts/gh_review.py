@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Post and manage GitHub PR reviews under the user's account: one thread per finding plus an overview that links them.
+"""Plan GitHub PR reviews under the user's name: one thread per finding plus an overview.
 
-Shared by the nu-pr-review and nu-pr-recheck skills. Needs `gh` logged in; stdlib only. On nushell/*
-it speaks with the nushell org's token from /run/secrets/claude-nushell-token, when that exists.
+Shared by the nu-pr-review and nu-pr-recheck skills. Needs `gh` logged in; stdlib only. Reads only:
+the writes are MCP calls the agent makes from `plan`'s output, on the `github-nushell` server for
+nushell/* (the org's token) and on the github plugin for the user's own repos.
 
 usage:
   gh_review.py threads --pr N [--repo R] [--full] [--since SHA] [--json]
@@ -12,13 +13,9 @@ usage:
   gh_review.py check   FINDINGS.json                  validate a findings file against the PR head, diff and threads
   gh_review.py preview FINDINGS.json --out FILE.html
                                                       render what would be posted, GitHub-style, sending nothing
-  gh_review.py post    FINDINGS.json [--dry-run DIR]  post one PENDING review for the user to submit, PUT the linked overview body,
-                                                      unresolve every thread that got a reply finding, and
-                                                      resolve the file's `resolve` list. --dry-run runs `check`,
-                                                      writes the payloads and preview.html, sends nothing, and
-                                                      exits 1 when `check` finds problems
-  gh_review.py link    FINDINGS.json --review ID      redo the link + PUT step for a review that is already posted
-  gh_review.py resolve --pr N ID... [--unresolve] [--dry-run]   ID = thread node id (PRRT_...) or first-comment id
+  gh_review.py plan    FINDINGS.json --out DIR        run `check`, then write DIR/plan.json (the MCP calls, in
+                                                      order, with their arguments) and DIR/preview.html; sends
+                                                      nothing, exits 1 when `check` finds problems
 
 The findings file format is in ../references/findings.md.
 """
@@ -26,7 +23,6 @@ import argparse
 import functools
 import html
 import json
-import os
 import re
 import subprocess
 import sys
@@ -49,16 +45,6 @@ def badge(sev):
 
 def die(msg):
     sys.exit(f"error: {msg}")
-
-
-ORG_TOKEN = Path("/run/secrets/claude-nushell-token")
-
-
-def use_token_for(repo):
-    """Speak as the nushell org's token on nushell/*, where the account token in GH_TOKEN has no
-    rights. Set for this process's `gh` calls only, never in the session's environment."""
-    if repo.split("/")[0] == "nushell" and ORG_TOKEN.is_file():
-        os.environ["GH_TOKEN"] = ORG_TOKEN.read_text().strip()
 
 
 def gh(args, payload=None):
@@ -330,36 +316,58 @@ def comment_body(f, F):
     return body
 
 
-def overview(F, links):
-    """The 'Review overview' body: summary, a counts line, one linked line per finding led by its severity, High→Low.
+def review_body(F):
+    """The review body, the 'Review overview': summary, a counts line, one line per finding led by
+    its severity, High→Low, and the footer saying what was checked on which head.
 
-    The counts and the leading word are plain text, so how much is high, medium and low shows at a
-    glance without Copilot's icons (see `badge`)."""
+    The lines name the threads by title without linking them: the body is written when the review is
+    created, before its comments have ids, and no MCP tool edits it afterwards. The counts and the
+    leading word are plain text, so how much is high, medium and low shows at a glance without
+    Copilot's icons (see `badge`)."""
     items = sorted(F["findings"], key=lambda f: SEVS.index(f["sev"]))
     counts = " · ".join(f"{sum(f['sev'] == s for f in items)} {s}" for s in SEVS)
-    lines = "\n".join(f"- {f['sev'].capitalize()}: [{f['title']}](#discussion_r{links[f['title']]})" for f in items)
+    lines = "\n".join(f"- {f['sev'].capitalize()}: {f['title']}" for f in items)
     return (f"## Review overview\n\n### {F['heading']}\n\n{F['summary'].strip()}\n\n"
             f"**Findings:** {counts}\n\n{lines}\n\n{F['footer'].strip()}")
 
 
-def placeholder(F):
-    return f"I used Claude to check this on {F['sha'][:9]}. (Overview with links follows.)"
-
-
-def payloads(F):
-    line_comments, file_threads, replies = [], [], []
+def plan(F):
+    """The MCP calls that carry out a findings file, in order. `pull_request_review_write` and
+    `add_comment_to_pending_review` build one pending review that the user submits; a reply goes out
+    at once (no tool puts a reply into a pending review); resolving and unresolving go out at once."""
+    owner, repo = F["repo"].split("/")
+    pr = dict(owner=owner, repo=repo, pullNumber=F["pr"])
+    _, threads = fetch_threads(F["repo"], F["pr"])
+    calls = []
+    if any(kind(f) != "reply" for f in F["findings"]):
+        calls.append(dict(tool="pull_request_review_write",
+                          args=dict(pr, method="create", commitID=F["sha"], body=review_body(F))))
     for f in F["findings"]:
         body = comment_body(f, F)
         if kind(f) == "reply":
-            replies.append(dict(reply_to=f["reply_to"], body=body))
-        elif kind(f) == "file":
-            file_threads.append(dict(path=f["path"], subjectType="FILE", body=body))
+            continue
+        if kind(f) == "file":
+            args = dict(pr, path=f["path"], subjectType="FILE", body=body)
         else:
-            c = dict(path=f["path"], line=f["line"], side="RIGHT", body=body)
+            args = dict(pr, path=f["path"], subjectType="LINE", line=f["line"], side="RIGHT", body=body)
             if f.get("start_line") and f["start_line"] != f["line"]:
-                c.update(start_line=f["start_line"], start_side="RIGHT")
-            line_comments.append(c)
-    return line_comments, file_threads, replies
+                args.update(startLine=f["start_line"], startSide="RIGHT")
+        calls.append(dict(tool="add_comment_to_pending_review", args=args))
+    for f in F["findings"]:
+        if kind(f) != "reply":
+            continue
+        calls.append(dict(tool="add_reply_to_pull_request_comment",
+                          args=dict(pr, commentId=int(f["reply_to"]), body=comment_body(f, F))))
+        t = thread_for(f["reply_to"], threads)
+        if t["isResolved"]:
+            calls.append(dict(tool="pull_request_review_write", args=dict(pr, method="unresolve_thread", threadId=t["id"]),
+                              why=f"it got the reply {f['title']!r}"))
+    for r in F["resolve"]:
+        t = thread_for(r["thread"], threads)
+        if not t["isResolved"]:
+            calls.append(dict(tool="pull_request_review_write", args=dict(pr, method="resolve_thread", threadId=t["id"]),
+                              why=r["why"]))
+    return calls
 
 
 # ---------------------------------------------------------------- preview
@@ -534,8 +542,7 @@ def render_preview(repo, pr, sha, findings, resolve, unresolve, overview_md, use
 def preview_from_findings(F, out, user):
     items = [dict(kind=kind(f), path=f.get("path"), line=f.get("line"), start_line=f.get("start_line"),
                   reply_to=f.get("reply_to"), body=comment_body(f, F)) for f in F["findings"]]
-    links = {f["title"]: f"PENDING{i}" for i, f in enumerate(F["findings"], 1)}
-    render_preview(F["repo"], F["pr"], F["sha"], items, F["resolve"], [], overview(F, links) if items else None, user, out,
+    render_preview(F["repo"], F["pr"], F["sha"], items, F["resolve"], [], review_body(F) if items else None, user, out,
                    keep=F["keep"])
 
 
@@ -547,127 +554,23 @@ def cmd_preview(a):
     preview_from_findings(load(a.findings), a.out, viewer())
 
 
-# ---------------------------------------------------------------- post
-
-def cmd_post(a):
+def cmd_plan(a):
     F = load(a.findings)
     errs = problems(F)
     report_check(F, errs)
-    if errs and not a.dry_run:
+    if errs:
         sys.exit(1)
-    line_comments, file_threads, replies = payloads(F)
-    if a.dry_run:
-        out = Path(a.dry_run)
-        out.mkdir(parents=True, exist_ok=True)
-        review = dict(commit_id=F["sha"], body=placeholder(F), comments=line_comments)
-        if not (file_threads or replies):
-            review["event"] = "COMMENT"
-        (out / "review.json").write_text(json.dumps(review, indent=1))
-        for name, rows in (("file_threads.json", file_threads), ("replies.json", replies)):
-            if rows:
-                (out / name).write_text(json.dumps(rows, indent=1))
-        links = {f["title"]: f"PENDING{i}" for i, f in enumerate(F["findings"], 1)}
-        if F["findings"]:
-            (out / "body.md").write_text(overview(F, links))
-        (out / "resolve.json").write_text(json.dumps(F["resolve"], indent=1))
-        preview_from_findings(F, out / "preview.html", viewer())
-        print(f"dry run: {len(line_comments)} line comments, {len(file_threads)} file threads, {len(replies)} replies, "
-              f"{len(F['resolve'])} resolves, {len(F['keep'])} kept; wrote {', '.join(sorted(p.name for p in out.iterdir()))} "
-              f"to {out}; nothing sent")
-        if errs:
-            sys.exit(1)
-        return
-    if not F["findings"] and not F["resolve"]:
-        print("nothing to send: no findings and nothing to resolve")
-        return
-    if F["findings"]:
-        post_review(F, a.findings, line_comments, file_threads, replies)
-    _, threads = fetch_threads(F["repo"], F["pr"])
-    for r in F["resolve"]:
-        t = thread_for(r["thread"], threads)
-        if not t["isResolved"]:
-            gql("mutation($t:ID!) { resolveReviewThread(input:{threadId:$t}) { thread { id } } }", t=t["id"])
-        print(f"resolved {t['id']} ({title_of(t['comments']['nodes'][0]['body'])!r})")
-
-
-def post_review(F, findings_path, line_comments, file_threads, replies):
-    # Left PENDING (no event): the user reads it on GitHub and submits it. A pending review also
-    # takes file-level threads and thread replies over GraphQL.
-    base = f"repos/{F['repo']}/pulls/{F['pr']}/reviews"
-    rev = gh([base, "-X", "POST"], dict(commit_id=F["sha"], body=placeholder(F), comments=line_comments))
-    for t in file_threads:
-        gql("mutation($r:ID!, $p:String!, $b:String!) { addPullRequestReviewThread(input:"
-            "{pullRequestReviewId:$r, path:$p, subjectType:FILE, body:$b}) { thread { id } } }",
-            r=rev["node_id"], p=t["path"], b=t["body"])
-    if replies:
-        threads = by_first_comment(fetch_threads(F["repo"], F["pr"])[1])
-    for r in replies:
-        gql("mutation($r:ID!, $t:ID!, $b:String!) { addPullRequestReviewThreadReply(input:"
-            "{pullRequestReviewId:$r, pullRequestReviewThreadId:$t, body:$b}) { comment { databaseId } } }",
-            r=rev["node_id"], t=threads[r["reply_to"]]["id"], b=r["body"])
-    print(f"pending review {rev['id']}, submit it there: {rev['html_url']}")
-    link(F, rev["id"], findings_path)
-    if replies:
-        threads = by_first_comment(fetch_threads(F["repo"], F["pr"])[1])
-        for r in replies:
-            t = threads[r["reply_to"]]
-            if t["isResolved"]:
-                gql("mutation($t:ID!) { unresolveReviewThread(input:{threadId:$t}) { thread { id } } }", t=t["id"])
-                print(f"unresolved {t['id']} ({title_of(t['comments']['nodes'][0]['body'])!r}): it got a reply finding")
-
-
-def link(F, rid, findings_path):
-    """Match each finding to its posted comment, PUT the linked overview, and diff what GitHub stored."""
-    # The review's own comments: a pending review's are not in the PR-wide list.
-    mine = paged(f"repos/{F['repo']}/pulls/{F['pr']}/reviews/{rid}/comments")
-    links, bad = {}, []
-    for f in F["findings"]:
-        if kind(f) == "reply":
-            m = [c for c in mine if c.get("in_reply_to_id") == f["reply_to"] and f"**{f['title']}**" in c["body"]]
-        else:
-            m = [c for c in mine if c["path"] == f["path"] and not c.get("in_reply_to_id") and f"**{f['title']}**" in c["body"]]
-        if len(m) != 1:
-            bad.append(f"{f['title']!r}: {len(m)} matching comments")
-            continue
-        links[f["title"]] = m[0]["id"]
-        if m[0]["body"] != comment_body(f, F):
-            bad.append(f"{f['title']!r}: stored comment body differs from what was sent")
-    if any("matching comments" in b for b in bad):
-        die("can't link the overview:\n" + "\n".join(bad) + f"\nfix, then: gh_review.py link {findings_path} --review {rid}")
-    body = overview(F, links)
-    gh([f"repos/{F['repo']}/pulls/{F['pr']}/reviews/{rid}", "-X", "PUT"], dict(body=body))
-    stored = gh([f"repos/{F['repo']}/pulls/{F['pr']}/reviews/{rid}"])["body"]
-    if stored != body:
-        bad.append("stored review body differs from the overview that was sent")
-    posted = dict(review_id=rid, commit_id=F["sha"], comments=links)
-    Path(findings_path).with_name(Path(findings_path).stem + ".posted.json").write_text(json.dumps(posted, indent=1))
-    print(json.dumps(posted, indent=1))
-    print("\n".join(f"warning: {b}" for b in bad) if bad else "verified: every comment and the overview body match what was sent")
-
-
-def cmd_link(a):
-    link(load(a.findings), a.review, a.findings)
-
-
-# ---------------------------------------------------------------- resolve
-
-def cmd_resolve(a):
-    _, threads = fetch_threads(a.repo, a.pr)
-    first, by_id = by_first_comment(threads), {t["id"]: t for t in threads}
-    targets = []
-    for i in a.ids:
-        t = by_id.get(i) or (first.get(int(i)) if i.isdigit() else None)
-        if not t:
-            die(f"{i}: no review thread with that node id or first-comment id on {a.repo}#{a.pr}")
-        targets.append(t)
-    verb = "unresolveReviewThread" if a.unresolve else "resolveReviewThread"
-    for t in targets:
-        label = f"{t['id']} {t['path']} {title_of(t['comments']['nodes'][0]['body'])!r}"
-        if a.dry_run:
-            print(f"would {verb}: {label} (now {'resolved' if t['isResolved'] else 'open'})")
-            continue
-        r = gql(f"mutation($t:ID!) {{ {verb}(input:{{threadId:$t}}) {{ thread {{ id isResolved }} }} }}", t=t["id"])
-        print(f"{verb}: {label} -> isResolved={r[verb]['thread']['isResolved']}")
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    calls = plan(F)
+    server = "github-nushell" if F["repo"].split("/")[0] == "nushell" else "plugin_github_github"
+    (out / "plan.json").write_text(json.dumps(dict(server=server, calls=calls), indent=1))
+    preview_from_findings(F, out / "preview.html", viewer())
+    n = {t: sum(c["tool"] == t for c in calls) for t in ("add_comment_to_pending_review", "add_reply_to_pull_request_comment")}
+    print(f"plan: {len(calls)} calls on mcp__{server}__*: {n['add_comment_to_pending_review']} pending comments, "
+          f"{n['add_reply_to_pull_request_comment']} replies, "
+          f"{sum(c['args'].get('method') == 'resolve_thread' for c in calls)} resolves, "
+          f"{sum(c['args'].get('method') == 'unresolve_thread' for c in calls)} unresolves; wrote {out / 'plan.json'}")
 
 
 def main():
@@ -683,16 +586,10 @@ def main():
     s.add_argument("--since", metavar="SHA", help="mark the commits after SHA (the head the last review checked)")
     s = sub.add_parser("check"); s.add_argument("findings")
     s = sub.add_parser("preview"); s.add_argument("findings"); s.add_argument("--out", required=True)
-    s = sub.add_parser("post"); s.add_argument("findings")
-    s.add_argument("--dry-run", metavar="DIR", help="write the payloads, body.md and preview.html to DIR; send nothing")
-    s = sub.add_parser("link"); s.add_argument("findings"); s.add_argument("--review", type=int, required=True)
-    s = sub.add_parser("resolve"); pr_args(s); s.add_argument("ids", nargs="+")
-    s.add_argument("--unresolve", action="store_true"); s.add_argument("--dry-run", action="store_true")
+    s = sub.add_parser("plan"); s.add_argument("findings"); s.add_argument("--out", required=True)
 
     a = p.parse_args()
-    use_token_for(a.repo if hasattr(a, "repo") else load(a.findings)["repo"])
-    dict(threads=cmd_threads, check=cmd_check, preview=cmd_preview, post=cmd_post, link=cmd_link,
-         resolve=cmd_resolve)[a.cmd](a)
+    dict(threads=cmd_threads, check=cmd_check, preview=cmd_preview, plan=cmd_plan)[a.cmd](a)
 
 
 if __name__ == "__main__":

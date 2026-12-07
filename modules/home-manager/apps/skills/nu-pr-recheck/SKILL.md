@@ -57,20 +57,16 @@ Load the `github-voice` skill (review kind), then write `$T/recheck_findings.jso
 - `summary`: how many threads are fixed and resolved, then what's left. `footer`: "I used Claude to check this on <short sha>." and what was run.
 
 ```sh
-python3 $S/gh_review.py post $T/recheck_findings.json --dry-run $T/dry_run
+python3 $S/gh_review.py plan $T/recheck_findings.json --out $T/plan
 ```
 
-It runs the checks, sends nothing, and writes `dry_run/preview.html`. Done when it prints `ok:` and the preview reads right: each reply under the thread it answers, each resolve and keep with its reason.
+It runs the checks, sends nothing, and writes `plan/preview.html` and `plan/plan.json`. Done when it prints `ok:` and the preview reads right: each reply under the thread it answers, each resolve and keep with its reason.
 
 ## 5. Act
 
-Never act on the strength of the original request, even one that said "resolve them" or "comment on what isn't addressed". Resolving, unresolving and replying are outward-facing and visible to the author and the other reviewers. Give the user the preview path and the verdict list, then ask, naming the exact action: "resolve N threads, and put M replies and K new threads in one pending review on `$R#$N`, pinned to `<short sha>`, for you to submit". Act only after a yes to that question. A yes covers that one run, not a later one on a new head.
+Never act on the strength of the original request, even one that said "resolve them" or "comment on what isn't addressed". Resolving, unresolving and replying are outward-facing and visible to the author and the other reviewers. Give the user the preview path and the verdict list, then ask, naming the exact action: "resolve N threads and reply on M now, and put K new threads in one pending review on `$R#$N`, pinned to `<short sha>`, for you to submit". Act only after a yes to that question. A yes covers that one run, not a later one on a new head.
 
-```sh
-python3 $S/gh_review.py post $T/recheck_findings.json
-```
-
-It rechecks the head, creates one pending review with the reply findings and new threads (an overview links each), unresolves every thread that got a reply finding, and resolves the `resolve` list. Resolving goes out at once; the review waits for the user to submit it. With no findings it only resolves.
+Rerun `plan`, then make each call in `plan/plan.json`, in order, as the tool `mcp__<server>__<tool>` with its `args` (`github-nushell` for `nushell/*`). New threads go into one pending review with an overview naming each; replies, unresolving a thread that got a reply, and resolving the `resolve` list go out at once. The review waits for the user to submit it. With no new threads the plan has no review at all. Done when every call has succeeded.
 
 ## 6. Record and report
 

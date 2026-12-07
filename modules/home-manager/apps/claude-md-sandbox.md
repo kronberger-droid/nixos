@@ -21,8 +21,8 @@ from what this account holds.
 - **GitHub** speaks with two tokens. `GH_TOKEN`, on my account and all my
   repos, serves `gh`, git pushes and the github plugin's tools. The
   `github-nushell` MCP server holds the nushell org's token, for reviews,
-  comments and issue replies on `nushell/*`; the `nu-pr-review` script reads
-  that token itself for `nushell/*` repos. Use whichever of `gh` and MCP fits,
+  comments and issue replies on `nushell/*`; Claude Code reads that token
+  itself, so it stays out of every command. Use whichever of `gh` and MCP fits,
   with the token that fits the repo. A review upstream stays pending: I
   submit it. PRs into `nushell/*` I open, from the `gh pr create` line you
   hand me.

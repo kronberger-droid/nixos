@@ -71,20 +71,16 @@ Done when every candidate has a state, and the dropped ones are listed with reas
 Load the `github-voice` skill (review kind), then write `$T/findings.json` from `references/findings.md`: it is the complete format, severity rubric and voice. Pin `sha` to the full head sha you verified on.
 
 ```sh
-python3 $S/gh_review.py post $T/findings.json --dry-run $T/dry_run
+python3 $S/gh_review.py plan $T/findings.json --out $T/plan
 ```
 
-It sends nothing, writes `dry_run/preview.html` (the review as GitHub will render it), and lists any problems: a moved head means re-verify on the new head; a line outside the diff hunks comes with the commentable ranges, so move the finding to a changed line it's about or make it `"subject": "file"`. Done when it prints `ok:` and the preview reads right.
+It sends nothing, writes `plan/preview.html` (the review as GitHub will render it) and `plan/plan.json` (the MCP calls that will post it), and lists any problems: a moved head means re-verify on the new head; a line outside the diff hunks comes with the commentable ranges, so move the finding to a changed line it's about or make it `"subject": "file"`. Done when it prints `ok:` and the preview reads right.
 
 ## 5. Post, or hand over
 
 Never post on the strength of the original request, even one that said "post" or "leave a comment for each finding". Posting is outward-facing: the review stays pending, seen only by the user until they submit it, but on `nushell/*` it carries their maintainer weight once they do. Give the user the `preview.html` path and the findings, numbered with severities, then ask, naming the exact action: "post one pending review with N threads on `$R#$N`, pinned to `<short sha>`, for you to submit". Post only after a yes to that question. A yes covers that one post, not a later one on a new head.
 
-```sh
-python3 $S/gh_review.py post $T/findings.json
-```
-
-`post` rechecks the head, creates one pending review pinned to `sha` with a thread per finding, links each thread from the "Review overview" body, and writes `findings.posted.json`. Submitting is the user's step, on GitHub. If it stops after the review exists, fix the cause and run `gh_review.py link $T/findings.json --review <id>`: GitHub holds one pending review per user per PR, so a second post fails. Done when it prints `verified`.
+Rerun `plan` first, so the calls are made against the head as it is now. Then make each call in `plan/plan.json`, in order, as the tool `mcp__<server>__<tool>` with its `args`: `server` is `github-nushell` for `nushell/*`, whose token is the org's. The first call creates the pending review with the "Review overview" body; each `add_comment_to_pending_review` adds one finding's thread to it. Submitting is the user's step, on GitHub. A call that fails leaves the pending review standing: GitHub holds one per user per PR, so fix the cause and continue from the failed call rather than starting over. Done when every call has succeeded.
 
 ## 6. Record and report
 
@@ -92,4 +88,4 @@ Append to `$T/README.md`: the review id, head sha, files, counts, one line per f
 
 Tell the user: the review link to submit from, the head sha, counts by severity, what was built and run (and what's from reading the code only), and each dropped finding in one line.
 
-The skill's output is the posted review, once confirmed, and the local notes. Commits, pushes, issues and PRs are outside it.
+The skill's output is the pending review, once confirmed, and the local notes. Commits, pushes, issues and PRs are outside it.

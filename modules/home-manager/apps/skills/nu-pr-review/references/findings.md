@@ -1,6 +1,6 @@
 # Findings: file format, severity, voice
 
-Shared by `nu-pr-review` and `nu-pr-recheck`. `scripts/gh_review.py` turns the file into the posted review: the "Review overview" layout lives in the script. There are no severity badges. In a thread, severity is carried by the wording. The overview spells it out in plain text: a `**Findings:** 2 high · 3 medium · 0 low` line, and each linked finding led by `High:`, `Medium:` or `Low:`.
+Shared by `nu-pr-review` and `nu-pr-recheck`. `scripts/gh_review.py plan` turns the file into the MCP calls that build the review: the "Review overview" layout lives in the script. There are no severity badges. In a thread, severity is carried by the wording. The overview spells it out in plain text: a `**Findings:** 2 high · 3 medium · 0 low` line, and each finding, named by title, led by `High:`, `Medium:` or `Low:`.
 
 ## The file
 
@@ -34,11 +34,11 @@ Each finding is one of three kinds:
 
 - **Line thread** (the default). `line` is the RIGHT-side (new file) line; add `start_line` for a range. Both must sit inside a diff hunk.
 - **File-level thread** (`"subject": "file"`), for a changed file whose relevant line is outside the hunks. Give `line` (and `start_line`) anyway: the script appends the blob permalink. A finding about a file the PR doesn't touch goes on the changed line it is really about (the `use` line that brings the API in, the call site).
-- **Reply finding** (`reply_to`: the first comment id of an existing thread), for a recheck point that isn't addressed. It's posted as a reply inside the same review, and `post` unresolves the thread.
+- **Reply finding** (`reply_to`: the first comment id of an existing thread), for a recheck point that isn't addressed. It goes out as a reply at once, not inside the pending review (no MCP tool puts it there), and the plan unresolves the thread.
 
 Other keys:
 
-- `title`: a short claim, unique within the file (the script links each posted comment by its title).
+- `title`: a short claim, unique within the file, since the overview names each thread by it.
 - `resolve` (recheck): addressed threads, by first-comment id or thread node id, each with a one-sentence `why` naming the evidence.
 - `keep` (recheck): threads left exactly as they are (the user's finding still stands, another reviewer's open question), same shape. Nothing is sent; the preview shows each with its reason.
 - `heading`: defaults to `Changes recommended`.
