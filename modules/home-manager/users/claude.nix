@@ -41,13 +41,15 @@
       # whose wrapper puts it on a PATH that does not cross the boundary.
       # tmux drives TUIs under test in any repo, and typos is the spell
       # check nushell's and reedline's CI run; `nix-shell -p` for either
-      # trips the worktree guard.
+      # trips the worktree guard. python3 for the nu-pr skills'
+      # `gh_review.py`, until that is ported to nu.
       packages = with pkgs; [
         claude-code-bin
         nodejs
         typst
         tmux
         typos
+        python3
       ];
     };
 
