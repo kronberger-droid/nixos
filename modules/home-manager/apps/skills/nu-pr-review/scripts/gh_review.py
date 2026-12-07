@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Post and manage GitHub PR reviews under the user's account: one thread per finding plus an overview that links them.
 
-Shared by the nu-pr-review and nu-pr-recheck skills. Needs `gh` logged in; stdlib only.
+Shared by the nu-pr-review and nu-pr-recheck skills. Needs `gh` logged in; stdlib only. On nushell/*
+it speaks with the nushell org's token from /run/secrets/claude-nushell-token, when that exists.
 
 usage:
   gh_review.py threads --pr N [--repo R] [--full] [--since SHA] [--json]
@@ -11,7 +12,7 @@ usage:
   gh_review.py check   FINDINGS.json                  validate a findings file against the PR head, diff and threads
   gh_review.py preview FINDINGS.json --out FILE.html
                                                       render what would be posted, GitHub-style, sending nothing
-  gh_review.py post    FINDINGS.json [--dry-run DIR]  post one COMMENT review, PUT the linked overview body,
+  gh_review.py post    FINDINGS.json [--dry-run DIR]  post one PENDING review for the user to submit, PUT the linked overview body,
                                                       unresolve every thread that got a reply finding, and
                                                       resolve the file's `resolve` list. --dry-run runs `check`,
                                                       writes the payloads and preview.html, sends nothing, and
@@ -25,6 +26,7 @@ import argparse
 import functools
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -47,6 +49,16 @@ def badge(sev):
 
 def die(msg):
     sys.exit(f"error: {msg}")
+
+
+ORG_TOKEN = Path("/run/secrets/claude-nushell-token")
+
+
+def use_token_for(repo):
+    """Speak as the nushell org's token on nushell/*, where the account token in GH_TOKEN has no
+    rights. Set for this process's `gh` calls only, never in the session's environment."""
+    if repo.split("/")[0] == "nushell" and ORG_TOKEN.is_file():
+        os.environ["GH_TOKEN"] = ORG_TOKEN.read_text().strip()
 
 
 def gh(args, payload=None):
@@ -579,24 +591,21 @@ def cmd_post(a):
 
 
 def post_review(F, findings_path, line_comments, file_threads, replies):
+    # Left PENDING (no event): the user reads it on GitHub and submits it. A pending review also
+    # takes file-level threads and thread replies over GraphQL.
     base = f"repos/{F['repo']}/pulls/{F['pr']}/reviews"
-    if not (file_threads or replies):
-        rev = gh([base, "-X", "POST"], dict(commit_id=F["sha"], event="COMMENT",
-                                            body=placeholder(F), comments=line_comments))
-    else:
-        # A PENDING review (no event) takes file-level threads and thread replies over GraphQL before it's submitted.
-        rev = gh([base, "-X", "POST"], dict(commit_id=F["sha"], body=placeholder(F), comments=line_comments))
-        for t in file_threads:
-            gql("mutation($r:ID!, $p:String!, $b:String!) { addPullRequestReviewThread(input:"
-                "{pullRequestReviewId:$r, path:$p, subjectType:FILE, body:$b}) { thread { id } } }",
-                r=rev["node_id"], p=t["path"], b=t["body"])
+    rev = gh([base, "-X", "POST"], dict(commit_id=F["sha"], body=placeholder(F), comments=line_comments))
+    for t in file_threads:
+        gql("mutation($r:ID!, $p:String!, $b:String!) { addPullRequestReviewThread(input:"
+            "{pullRequestReviewId:$r, path:$p, subjectType:FILE, body:$b}) { thread { id } } }",
+            r=rev["node_id"], p=t["path"], b=t["body"])
+    if replies:
         threads = by_first_comment(fetch_threads(F["repo"], F["pr"])[1])
-        for r in replies:
-            gql("mutation($r:ID!, $t:ID!, $b:String!) { addPullRequestReviewThreadReply(input:"
-                "{pullRequestReviewId:$r, pullRequestReviewThreadId:$t, body:$b}) { comment { databaseId } } }",
-                r=rev["node_id"], t=threads[r["reply_to"]]["id"], b=r["body"])
-        gh([f"{base}/{rev['id']}/events", "-X", "POST"], dict(event="COMMENT", body=placeholder(F)))
-    print(f"posted review {rev['id']}: {rev['html_url']}")
+    for r in replies:
+        gql("mutation($r:ID!, $t:ID!, $b:String!) { addPullRequestReviewThreadReply(input:"
+            "{pullRequestReviewId:$r, pullRequestReviewThreadId:$t, body:$b}) { comment { databaseId } } }",
+            r=rev["node_id"], t=threads[r["reply_to"]]["id"], b=r["body"])
+    print(f"pending review {rev['id']}, submit it there: {rev['html_url']}")
     link(F, rev["id"], findings_path)
     if replies:
         threads = by_first_comment(fetch_threads(F["repo"], F["pr"])[1])
@@ -609,7 +618,8 @@ def post_review(F, findings_path, line_comments, file_threads, replies):
 
 def link(F, rid, findings_path):
     """Match each finding to its posted comment, PUT the linked overview, and diff what GitHub stored."""
-    mine = [c for c in paged(f"repos/{F['repo']}/pulls/{F['pr']}/comments") if c["pull_request_review_id"] == rid]
+    # The review's own comments: a pending review's are not in the PR-wide list.
+    mine = paged(f"repos/{F['repo']}/pulls/{F['pr']}/reviews/{rid}/comments")
     links, bad = {}, []
     for f in F["findings"]:
         if kind(f) == "reply":
@@ -680,6 +690,7 @@ def main():
     s.add_argument("--unresolve", action="store_true"); s.add_argument("--dry-run", action="store_true")
 
     a = p.parse_args()
+    use_token_for(a.repo if hasattr(a, "repo") else load(a.findings)["repo"])
     dict(threads=cmd_threads, check=cmd_check, preview=cmd_preview, post=cmd_post, link=cmd_link,
          resolve=cmd_resolve)[a.cmd](a)
 

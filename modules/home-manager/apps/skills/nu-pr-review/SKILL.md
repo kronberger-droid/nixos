@@ -78,18 +78,18 @@ It sends nothing, writes `dry_run/preview.html` (the review as GitHub will rende
 
 ## 5. Post, or hand over
 
-Never post on the strength of the original request, even one that said "post" or "leave a comment for each finding". Posting is outward-facing and a review cannot be deleted once submitted. Give the user the `preview.html` path and the findings, numbered with severities, then ask, naming the exact action: "post one COMMENT review with N threads on `$R#$N`, pinned to `<short sha>`". Post only after a yes to that question. A yes covers that one post, not a later one on a new head.
+Never post on the strength of the original request, even one that said "post" or "leave a comment for each finding". Posting is outward-facing: the review stays pending, seen only by the user until they submit it, but on `nushell/*` it carries their maintainer weight once they do. Give the user the `preview.html` path and the findings, numbered with severities, then ask, naming the exact action: "post one pending review with N threads on `$R#$N`, pinned to `<short sha>`, for you to submit". Post only after a yes to that question. A yes covers that one post, not a later one on a new head.
 
 ```sh
 python3 $S/gh_review.py post $T/findings.json
 ```
 
-`post` rechecks the head, posts one COMMENT review pinned to `sha` with a thread per finding, links each thread from the "Review overview" body, and writes `findings.posted.json`. If it stops after the review exists, fix the cause and run `gh_review.py link $T/findings.json --review <id>`: a submitted review can't be deleted, so a second post would leave two copies up. Done when it prints `verified`.
+`post` rechecks the head, creates one pending review pinned to `sha` with a thread per finding, links each thread from the "Review overview" body, and writes `findings.posted.json`. Submitting is the user's step, on GitHub. If it stops after the review exists, fix the cause and run `gh_review.py link $T/findings.json --review <id>`: GitHub holds one pending review per user per PR, so a second post fails. Done when it prints `verified`.
 
 ## 6. Record and report
 
 Append to `$T/README.md`: the review id, head sha, files, counts, one line per finding, what was dropped and why, the worktree state, and what a recheck should rerun. That file is the record, nothing goes to memory.
 
-Tell the user: the review link, the head sha, counts by severity, what was built and run (and what's from reading the code only), and each dropped finding in one line.
+Tell the user: the review link to submit from, the head sha, counts by severity, what was built and run (and what's from reading the code only), and each dropped finding in one line.
 
 The skill's output is the posted review, once confirmed, and the local notes. Commits, pushes, issues and PRs are outside it.
