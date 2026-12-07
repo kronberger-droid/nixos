@@ -1,4 +1,4 @@
-{...}: {
+{lib, ...}: {
   # Helium — privacy-focused Chromium fork from imputnet, shipped only as an
   # x86_64 AppImage. Factored into its own overlay module so a host can get
   # `pkgs.helium` without importing all of
@@ -53,5 +53,11 @@
       "ekhagklcjbdpajgpjgmbionohlpdbjgc" # Zotero Connector
       "eimadpbcbfnmbkopoojfekhnkhdbieeh" # Dark Reader
     ];
+    # Helium's bundled uBlock, by its component id. Its fork rewrites "My
+    # filters" from this on every launch whenever they differ, so rules added
+    # in the dashboard are lost: edit the .txt file instead. The filter lists
+    # are left at Helium's defaults.
+    extraOpts."3rdparty".extensions.blockjmkbacgjkknlgpkjjiijinjdanf.toOverwrite.filters =
+      lib.splitString "\n" (builtins.readFile ./helium-ublock-filters.txt);
   };
 }

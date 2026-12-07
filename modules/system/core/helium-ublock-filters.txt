@@ -1,0 +1,6 @@
+! Dec 7, 2026 https://gitlab.tuwien.ac.at
+gitlab.tuwien.ac.at##.footer-message
+gitlab.tuwien.ac.at##.header-message
+gitlab.tuwien.ac.at##.ai-navigation-rail
+gitlab.tuwien.ac.at##.ai-related-panels
+gitlab.tuwien.ac.at##.layout-page:style(--ai-navigation-rail-size: 0px !important)
