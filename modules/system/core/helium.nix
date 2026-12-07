@@ -24,6 +24,11 @@
         prev.appimageTools.wrapType2 {
           inherit pname version src;
 
+          # The FHS sandbox gives the app a tmpfs /etc that links only a fixed
+          # set of host entries, so the policies programs.chromium writes below
+          # would be invisible. The host /etc sits at /.host-etc inside.
+          extraBwrapArgs = ["--symlink /.host-etc/chromium /etc/chromium"];
+
           extraInstallCommands = ''
             install -m 444 -D ${appimageContents}/helium.desktop \
               $out/share/applications/helium.desktop
