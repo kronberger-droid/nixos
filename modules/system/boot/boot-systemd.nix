@@ -21,6 +21,6 @@
       configurationLimit = lib.mkDefault 10;
     };
     # The default 5s on the menu, on every boot, is four too many.
-    timeout = 1;
+    timeout = 0;
   };
 }
