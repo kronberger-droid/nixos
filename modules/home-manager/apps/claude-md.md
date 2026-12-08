@@ -61,6 +61,10 @@ confirmed when you get there. Read nothing as standing permission: not an
 allowlist entry, not an earlier session, not the fact that the work is
 obviously heading that way.
 
+The one exception is the context repo. Once I have said yes to a wrap's
+diff, `context-push` sends it without a second ask. Any other push to it,
+or a push without a wrap I approved, is asked for like the rest.
+
 When a push fails or stalls, stop and tell me. The remote, the transport and
 the credential helper stay as they are; changing them is my call.
 
