@@ -12,6 +12,7 @@
 # Account-specific additions layer on top of this in the user module. The
 # sandbox appends its own CLAUDE.md section there.
 {
+  config,
   lib,
   pkgs,
   inputs,
@@ -122,6 +123,11 @@ in {
   claude.skills.guided-dev.content = builtins.readFile ./skills/guided-dev.md;
   claude.skills.mail.content = builtins.readFile ./skills/mail.md;
   claude.skills.nixos-config.content = builtins.readFile ./skills/nixos-config.md;
+  claude.skills.wrap.content = builtins.readFile ./skills/wrap.md;
+
+  # Project state and decisions, kronberger-droid/context, cloned at
+  # the same place in every account's home; the wrap skill writes it.
+  claude.contextRepo = "${config.home.homeDirectory}/Projects/markdown/context";
 
   # Folder skills, whole-folder symlinked into ~/.claude/skills/: Matt
   # Pocock's collection (see mattSkills above), the prose skills, the Nushell

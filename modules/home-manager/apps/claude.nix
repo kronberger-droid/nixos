@@ -362,6 +362,11 @@
     ];
   };
 
+  # Its stdin is the hook's JSON, so nu needs --stdin to see it.
+  contextHook = pkgs.writeShellScript "claude-context-hook" ''
+    exec ${pkgs.nushell}/bin/nu -n --stdin ${./claude-context-hook.nu} "$@"
+  '';
+
   # JSON to merge into ~/.claude/settings.json (statusline + plugins)
   settingsToMerge =
     {
@@ -425,6 +430,21 @@
     }
     // lib.optionalAttrs cfg.disableAutoMemory {
       autoMemoryEnabled = false;
+    }
+    # No matcher: after a compaction or /clear the project state is gone
+    # from context too, and the hook only pulls on a fresh start.
+    // lib.optionalAttrs (cfg.contextRepo != null) {
+      hooks.SessionStart = [
+        {
+          hooks = [
+            {
+              type = "command";
+              command = "${contextHook} ${lib.escapeShellArg cfg.contextRepo}";
+              timeout = 15;
+            }
+          ];
+        }
+      ];
     };
   settingsJson = builtins.toJSON settingsToMerge;
   settingsFile = pkgs.writeText "claude-settings-merge.json" settingsJson;
@@ -490,6 +510,17 @@ in {
     };
 
     statusline.enable = lib.mkEnableOption "Claude Code statusline";
+
+    contextRepo = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = ''
+        Checkout of the context repo. When set, a SessionStart hook
+        pulls it and hands each session its project's state and the
+        sessions no wrap recorded (skills/wrap.md). A missing checkout
+        makes the hook a no-op, so the path can be set before the clone.
+      '';
+    };
 
     disableAutoMemory = lib.mkEnableOption "disable Claude Code auto-memory";
 
