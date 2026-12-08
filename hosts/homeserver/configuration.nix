@@ -401,13 +401,15 @@ in {
   # Control, which runs only inside a window opened from any machine with
   # `ssh homeserver claude-sandbox-open 3h` (default 2h, at most 12h) and
   # ended early with `claude-sandbox-close`. Only shells started inside a
-  # window get the GitHub token. Its
+  # window get the GitHub token, apart from the weekly context consolidation,
+  # whose script holds it without handing it to the agent. Its
   # network reach matches intelNuc's sandbox (LAN and tailnet, no egress
   # filter), plus an admin login on the EdgeRouter that is set up by hand
   # on the router.
   security.agentSandbox = {
     enable = true;
     remoteControl.enable = true;
+    contextConsolidation.enable = true;
     # No compositor to show a prompt in: a request waits for
     # `claude-sandbox-grant approve`, from an ssh session or the phone.
     grants.frontend = "queue";

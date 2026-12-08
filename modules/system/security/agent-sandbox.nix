@@ -172,6 +172,9 @@ in {
     # claude-remote-control unit below.
     remoteControl.enable = lib.mkEnableOption "an on-demand `claude remote-control` server in the sandbox account, opened with `claude-sandbox-open`";
 
+    # See the claude-context-consolidate unit below.
+    contextConsolidation.enable = lib.mkEnableOption "a weekly consolidation pass over the context repo, proposed as a pull request";
+
     egressRules = lib.mkOption {
       type = lib.types.lines;
       default = "";
@@ -655,6 +658,99 @@ in {
           '';
         })
       ];
+    })
+
+    # A weekly pass that merges, tightens and flags in the context repo
+    # (skills/wrap.md), run unattended, so the GitHub token is split from
+    # the agent: Claude gets file tools in the checkout and no token, and
+    # this script alone pulls, commits, pushes a branch and opens the pull
+    # request after it exits. Nothing reaches `main` without Martin merging
+    # it. A consolidation PR still open skips the week, so they never
+    # stack. The token is the same one the remote-control window loads, by
+    # LoadCredential for the same reason given there.
+    (lib.mkIf (cfg.enable && cfg.contextConsolidation.enable) {
+      systemd.services.claude-context-consolidate = {
+        description = "Weekly consolidation of the context repo";
+        after = ["network-online.target" "agenix-chown.service"];
+        wants = ["network-online.target" "agenix-chown.service"];
+        environment.PATH = lib.mkForce "/etc/profiles/per-user/${user}/bin:/run/wrappers/bin:/run/current-system/sw/bin";
+        serviceConfig = {
+          Type = "oneshot";
+          User = user;
+          Group = user;
+          LoadCredential = lib.optional (config.age.secrets ? claude-github-token) "github-token:${config.age.secrets.claude-github-token.path}";
+          ExecStart = lib.getExe (pkgs.writeShellApplication {
+            name = "claude-context-consolidate";
+            runtimeInputs = [pkgs.git pkgs.gh pkgs.coreutils];
+            text = ''
+              # Its own clone, not ~/Projects/markdown/context: switching
+              # branches there would move the checkout that sessions and
+              # their wraps work in.
+              repo=${home}/.cache/claude-context-consolidate
+              slug=kronberger-droid/context
+              GH_TOKEN="$(< "$CREDENTIALS_DIRECTORY/github-token")"
+              export GH_TOKEN
+
+              if [ ! -d "$repo/.git" ]; then
+                gh repo clone "$slug" "$repo"
+              fi
+              cd "$repo"
+              git reset --quiet --hard
+              git clean --quiet -fd
+
+              open=$(gh pr list --repo "$slug" --state open --search "head:consolidate/" --json number --jq length)
+              if [ "$open" -gt 0 ]; then
+                echo "a consolidation PR is still open, skipping"
+                exit 0
+              fi
+
+              git fetch --quiet origin
+              branch="consolidate/$(date +%F)"
+              git switch --quiet -C "$branch" origin/main
+
+              env -u GH_TOKEN ${lib.getExe' pkgs.claude-code-bin "claude"} -p \
+                --permission-mode acceptEdits \
+                --allowedTools Read Edit Write Glob Grep \
+                --disallowedTools Bash \
+                --settings ${pkgs.writeText "claude-context-consolidate-settings.json" (builtins.toJSON {
+                # The output style is for a reader in a terminal; it leaked
+                # its asides into the summary in a trial run.
+                enabledPlugins."explanatory-output-style@claude-plugins-official" = false;
+              })} \
+                < ${./claude-context-consolidate.md}
+
+              summary=$(mktemp)
+              if [ -f .consolidate-summary.md ]; then
+                mv .consolidate-summary.md "$summary"
+              else
+                echo "The pass wrote no summary." > "$summary"
+              fi
+
+              if [ -z "$(git status --porcelain)" ]; then
+                echo "nothing changed"
+                git switch --quiet --detach origin/main
+                exit 0
+              fi
+
+              git add -A
+              git commit --quiet -m "docs: weekly consolidation $(date +%F)"
+              git push --quiet -u origin "$branch"
+              gh pr create --repo "$slug" --base main --head "$branch" \
+                --title "Weekly consolidation $(date +%F)" --body-file "$summary"
+            '';
+          });
+        };
+      };
+
+      systemd.timers.claude-context-consolidate = {
+        wantedBy = ["timers.target"];
+        timerConfig = {
+          OnCalendar = "Sun 03:00";
+          # The box may be down at three; run on the next boot instead.
+          Persistent = true;
+          RandomizedDelaySec = "30min";
+        };
+      };
     })
   ];
 }
