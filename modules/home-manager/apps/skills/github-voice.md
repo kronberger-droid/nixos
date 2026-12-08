@@ -15,7 +15,7 @@ Derived from ~144 comments and 16 PR bodies on `nushell/reedline`.
 
 Only the directives live here. The evidence base, with verbatim quotes per rule
 and the fuller short-form/long-form breakdown, is at
-`~/Documents/notes/general-vault/_context/claude/github-writing-style.md`.
+`~/Projects/markdown/context/reference/workflow/github-writing-style.md`.
 Read it to calibrate phrasing closely, or when a rule below feels
 underspecified.
 
