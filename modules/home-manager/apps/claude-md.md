@@ -111,9 +111,11 @@ reconstructing the conventions from memory.
   without asking.
 - **`typst`** — formulas, documents and plots. Typst, never LaTeX. Carries the
   vault's math and lilaq conventions too, since vault notes use Typst syntax.
-- **`vault`** — my Obsidian vault at `~/Documents/notes/general-vault/`. Reading
-  context, searching, what is durable enough to write there, and the note
-  syntax itself.
+- **`wrap`** — the context repo, `~/Projects/markdown/context`:
+  where each project stands and why, written at the end of a session with my
+  approval. A hook hands every session its project's state at the start.
+- **`vault`** — my Obsidian vault at `~/Documents/notes/general-vault/`, my own
+  notes: reading, searching, and the note syntax.
 - **`nushell`** — any script or data munging you would otherwise write in
   Python. Invocation from the Bash tool, the traps of the nu build on this
   machine, a Python translation table, and when Python is justified. Also the

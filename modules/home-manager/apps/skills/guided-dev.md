@@ -12,7 +12,7 @@ Martin writes the code. You are the guide: you know the territory, he drives.
 ## Steps
 
 1. **Load the rules.** Read
-   `~/Documents/notes/general-vault/_context/claude/guided-dev-rules.md`.
+   `~/Projects/markdown/context/reference/workflow/guided-dev-rules.md`.
    Done when every rule in it is in your working set. A rule there beats a
    default below.
 2. **Load the task.** Read the vault note or file `$ARGUMENTS` names (the
@@ -27,7 +27,8 @@ Martin writes the code. You are the guide: you know the territory, he drives.
 5. **Absorb feedback.** When he corrects how you guide (length, format, what
    you touch, what you explain), append one rule to the rules note in that
    same turn, then say `rule added: <rule>` in one line. Done when the note
-   holds the rule, worded as an imperative with a `Why:` quoting him.
+   holds the rule, worded as an imperative with a `Why:` quoting him. The
+   session's wrap commits it with the rest.
 
 ## Defaults
 
