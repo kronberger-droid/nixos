@@ -55,12 +55,19 @@
     seahorse.enable = true;
   };
 
-  # nixpkgs' wayland session sets this, so that systemd starts every XDG
-  # autostart entry when no desktop environment would. Nothing here relies on
-  # those: what should run at login is a user unit or niri's
-  # `spawn-at-startup`, and an autostart entry a package drops in would
-  # otherwise start behind its back.
+  # Nothing here relies on XDG autostart: what should run at login is a user
+  # unit or niri's `spawn-at-startup`. An entry a package drops in would
+  # otherwise start behind its back, and some packages ship one for a program
+  # their module already runs as a unit: geoclue's demo agent ran twice beside
+  # geoclue-agent.service, and xdg-user-dirs repeated what home-manager's
+  # activation already did.
+  #
+  # Turning off runXdgAutostartIfNone alone did not stop that, since it only
+  # drops nixpkgs' own pull on the target and niri.service carries
+  # `Wants=xdg-desktop-autostart.target` itself. Masking the target holds
+  # whoever wants it.
   services.xserver.desktopManager.runXdgAutostartIfNone = false;
+  systemd.user.units."xdg-desktop-autostart.target".enable = false;
 
   # niri ships no polkit authentication agent and nixpkgs' module starts
   # none, so without this no password prompt ever appears. soteria rather
