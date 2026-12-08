@@ -329,6 +329,8 @@
   # Code ahead of every user and project setting.
   policySettings = {
     permissions.ask = outwardFacing;
+    # The one push that needs no prompt; see contextPush below.
+    permissions.allow = lib.optional (cfg.contextRepo != null) "Bash(context-push)";
 
     # Credentials stay out of the transcript. Prefix rules are easy to walk
     # around (`nu -c`, a script), so this is a speed bump and not a wall:
@@ -367,6 +369,34 @@
     exec ${pkgs.nushell}/bin/nu -n --stdin ${./claude-context-hook.nu} "$@"
   '';
 
+  # The single exception to asking before a push: `main` of the context
+  # repo, to its GitHub origin and nowhere else. A wrap already waits for
+  # Martin's yes on the diff, so the permission prompt on the push only
+  # asked the same question twice. An `allow` rule loses to the `ask` on
+  # `git push`, hence a command of its own, which takes no arguments so
+  # the rule cannot be stretched to anything else. The origin check
+  # keeps a re-pointed remote from turning it into a push anywhere.
+  contextPush = pkgs.writeShellApplication {
+    name = "context-push";
+    runtimeInputs = [pkgs.git];
+    text = ''
+      cd ${lib.escapeShellArg cfg.contextRepo}
+      url=$(git remote get-url origin)
+      case "$url" in
+        https://github.com/kronberger-droid/context | https://github.com/kronberger-droid/context.git) ;;
+        *)
+          echo "context-push: origin is $url, not kronberger-droid/context" >&2
+          exit 1
+          ;;
+      esac
+      if [ "$(git symbolic-ref --short HEAD)" != main ]; then
+        echo "context-push: not on main" >&2
+        exit 1
+      fi
+      git push origin main
+    '';
+  };
+
   # JSON to merge into ~/.claude/settings.json (statusline + plugins)
   settingsToMerge =
     {
@@ -379,7 +409,7 @@
       # `$defaults` keeps the built-in rules, which this only adds to.
       autoMode.soft_deny = [
         "$defaults"
-        "Anything that leaves this machine or becomes visible to someone else: pushing commits, branches or tags; opening, updating, merging or commenting on pull requests and issues; deploying to another host; publishing a package or release; sending mail. Confirm each one on its own, however the command is written. Permission granted for one such action does not carry to the next, and a task that plainly ends in one of these still needs that step confirmed when it arrives."
+        "Anything that leaves this machine or becomes visible to someone else: pushing commits, branches or tags; opening, updating, merging or commenting on pull requests and issues; deploying to another host; publishing a package or release; sending mail. Confirm each one on its own, however the command is written. Permission granted for one such action does not carry to the next, and a task that plainly ends in one of these still needs that step confirmed when it arrives. The one exception is the bare command `context-push`, which pushes the context repo after a wrap Martin has approved."
       ];
 
       # Unset, Claude Code appends "End git commit messages with:
@@ -624,6 +654,8 @@ in {
         message = "claude.mcpServers.${name}: a stdio server takes command (and args, env), an http server takes url (and headers, headersHelper).";
       })
       cfg.mcpServers;
+
+    home.packages = lib.optional (cfg.contextRepo != null) contextPush;
 
     home.file = lib.mkMerge [
       # Global CLAUDE.md instructions

@@ -79,8 +79,10 @@ links to the PRs and branches that carry it.
 6. **Record.** Apply, append `<session-id>\t<date>\t<project>\t<hostname>`
    to `wrapped.tsv` for every session recorded (and for a listed session
    Martin says to skip, with project `-`), commit with the `commit-writer`
-   skill, push. A rejected push is pulled with `--rebase` once and pushed
-   again; a second failure is reported and left committed.
+   skill, and push with `context-push`, the one push that runs without a
+   permission prompt, as a bare command. A rejected push is pulled with
+   `--rebase` once and pushed again; a second failure is reported and
+   left committed.
 
 Done when the push has landed, or the commit stands with the failure
 reported.
