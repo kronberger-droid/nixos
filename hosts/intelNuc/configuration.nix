@@ -73,6 +73,11 @@
   # What Mullvad assigned to this host's key (secrets/mullvad-wg-key-intelNuc.age).
   services.mullvad-wg.addresses = ["10.65.114.54/32" "fc00:bbbb:bbbb:bb01::2:7235/128"];
 
+  # Twilight Princess PC port; needs a dump of the disc to play. Keyboard
+  # input is off until it is picked as port 1's device in the controller
+  # settings: aurora starts every port with no device bound.
+  environment.systemPackages = [pkgs.dusklight];
+
   users.users.${username}.extraGroups = ["gamemode"];
 
   system.stateVersion = "26.11";
