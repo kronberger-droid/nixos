@@ -788,11 +788,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796736042,
-        "narHash": "sha256-ZdBzYbp7E0v/5KTcg5Fv08PnNzOc6yNR2lm4sNe8bQc=",
+        "lastModified": 1796841074,
+        "narHash": "sha256-PuumGQ/aSfFBiOaLEgQa3LmOecZeIH4TwTWI5BWN8GE=",
         "owner": "kronberger-droid",
         "repo": "nushell",
-        "rev": "8ad5bde2d0c881e24e91828ad03815895fa34d3a",
+        "rev": "b5cc00e9eab984078fa44d73ca3c75d38523fdd4",
         "type": "github"
       },
       "original": {
