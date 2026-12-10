@@ -9,8 +9,9 @@
 # Evaluation cannot see where the checkout is (a flake only knows its store
 # copy), so the link has two writers:
 #
-#   - the `flake` command in shell/nushell.nix points it at the checkout it
-#     just switched from, and reads it back to find that checkout again;
+#   - the `flake` command in shell/nushell/development.nu points it at the
+#     checkout it just switched from, and reads it back to find that
+#     checkout again;
 #   - the activation step below points it at the store copy of `live/`
 #     whenever no checkout holds it: a fresh machine, a checkout that was
 #     moved or deleted, or a host that never runs `flake` (droid). The files

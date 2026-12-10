@@ -34,8 +34,8 @@ needs `git config core.hooksPath .githooks` once.
 ## Switching a workstation
 
 `flake` is a Nushell command defined in
-`modules/home-manager/shell/nushell.nix`. It wraps `nh`, which shows a package
-diff before activating.
+`modules/home-manager/shell/nushell/development.nu`. It wraps `nh`, which
+shows a package diff before activating.
 
 | Command | Does |
 |---------|------|
