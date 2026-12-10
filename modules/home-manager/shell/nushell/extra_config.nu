@@ -62,4 +62,16 @@ $env.config.keybindings = (config default).keybindings ++ [{
 	keycode: char_f
 	mode: [helix_insert helix_normal vi_insert vi_normal]
 	event: { send: HistoryHintComplete }
+} {
+	# One whitespace-delimited token of the hint; moves a word right without one.
+	name: accept_hint_word
+	modifier: control
+	keycode: char_g
+	mode: [helix_insert helix_normal vi_insert vi_normal]
+	event: {
+		until: [
+			{ send: HistoryHintWordComplete }
+			{ edit: MoveWordRight }
+		]
+	}
 }]
