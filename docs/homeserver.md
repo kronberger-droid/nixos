@@ -1,6 +1,6 @@
 # Homeserver
 
-One Intel NUC, always on. LAN `192.168.2.54`, tailnet `100.92.46.97`,
+One Intel NUC, always on. LAN `192.168.2.54`, tailnet `fd7a:115c:a1e0::35:2e61`,
 MagicDNS `homeserver`. Config in `hosts/homeserver/configuration.nix` plus the
 modules it imports from `modules/system/services/`.
 
@@ -22,7 +22,7 @@ Tailscale cannot reach it, on the LAN or anywhere else.
 | Contacts and calendars (radicale) | `radicale` | 5232 | tailnet | `http://homeserver:5232`, user `kronberger` |
 | TISS timetable mirror | `tiss-calendar` (hourly timer) | none | none | shows up as the `tuwien` calendar in radicale |
 | Zotero attachments (WebDAV) | `webdav` | 6065, HTTPS on 8443 through `tailscale serve` | tailnet | `https://homeserver.tailc7340c.ts.net:8443` for Android, the plain tailnet URL on desktops |
-| Binary cache (harmonia) | `harmonia` | 5001 | tailnet | `http://100.92.46.97:5001`, set as a substituter fleet-wide |
+| Binary cache (harmonia) | `harmonia` | 5001 | tailnet | `http://[fd7a:115c:a1e0::35:2e61]:5001`, set as a substituter fleet-wide |
 | Website | `nginx` on 8080, `cloudflared-tunnel-<id>` | 8080 | loopback, public through the Cloudflare tunnel | `https://kron-berger.com` |
 | Syncthing | `syncthing` | 22000 | tailnet | peers are declared in `modules/shared/syncthing-devices.nix` |
 | Containers (docker) | `docker` | whatever is published | tailnet | wiesinger's deployments |

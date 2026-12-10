@@ -546,7 +546,7 @@ in {
       # hang on a dropped SYN. A client without Tailscale cannot reach these
       # services either way.
       customDNS.mapping = {
-        "photos.home.lan" = addrs.tailnet4;
+        "photos.home.lan" = addrs.tailnet6;
       };
 
       blocking = {
@@ -655,7 +655,8 @@ in {
   # Local unix-socket DB auth needs no secrets file (User=immich peers with role "immich").
   services.immich = {
     enable = true;
-    host = "0.0.0.0";
+    # Both stacks: the tailnet reaches this host over IPv6 only.
+    host = "::";
     # ML worker (faces/smart search) is CPU-only inference, on-demand not continuous —
     # trim to machine-learning.enable = false if it strains the NUC's resources.
     machine-learning.enable = true;

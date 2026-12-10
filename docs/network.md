@@ -8,7 +8,8 @@ internet ── Magenta modem (bridge) ── EdgeRouter 192.168.2.1 ── LAN 
                                                                   ├─ access point .38
                                                                   └─ Bambu printer .39
 
-tailnet (100.64.0.0/10): homeserver, intelNuc, spectre, P14E, phone
+tailnet (fd7a:115c:a1e0::/48): homeserver, intelNuc, P14E, phone
+         (100.64.0.0/10): homeserver, phone
 ```
 
 Two networks matter. The LAN is what is plugged in at home. The tailnet is
@@ -26,6 +27,29 @@ through MagicDNS.
   through Mullvad, mostly for the phone.
 - Two things live in the admin console and not in this repo: approving the
   subnet route and the exit node, and the tailnet DNS settings.
+- Tailnet services are dialled by their `fd7a::` address, on the phone
+  above all. The phone's carrier hands out CGNAT addresses inside
+  `100.64.0.0/10`, and whenever that range covers a tailnet address Android
+  sends the traffic out over mobile data instead of `tun0`: DAVx5 timed out
+  and MagicDNS dropped. `fd7a::` cannot clash. A MagicDNS name does not
+  help on its own: a dual-stack node answers with both addresses, and
+  clients prefer IPv4 over `fd00::/8` (RFC 6724). So the repo and the phone's
+  apps use the IPv6 literal (`modules/shared/homeserver.nix` has the
+  homeserver's).
+- The policy file gives intelNuc and P14E the `disable-ipv4` node attribute,
+  so the phone cannot reach them over 100.x even through a name or
+  Syncthing discovery. Not on the attribute: the homeserver, which keeps
+  IPv4 for wiesinger's containers (Docker publishes their ports on IPv4
+  only); the phone, which needs IPv4 for the exit node and the
+  `192.168.2.0/24` subnet route; the tablet `kites`, which only takes
+  Taildrop files; and the tagged lab servers euler and gauss.
+- The MagicDNS resolver itself, `100.100.100.100`, can still land in the
+  carrier range, so DNS on the phone may drop now and then. Nothing here
+  moves it.
+- Away from home, a laptop without tailnet IPv4 reaches the IPv4-only
+  LAN devices through the homeserver: `ssh -J homeserver <user>@192.168.2.1`
+  for the router, `ssh -L 8443:192.168.2.38:443 homeserver` for the access
+  point.
 - "Override local DNS" in the admin console must stay off. With it on, the
   workstations' Mullvad tunnel leaks DNS around itself, and the tunnel refuses
   to start (`modules/system/networking/mullvad.nix`).

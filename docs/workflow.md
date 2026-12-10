@@ -91,8 +91,8 @@ Things that have caused a rollback for the wrong reason:
   agenix start race on tuwunel and radicale was this.
 - A change that restarts Tailscale on the target. The deploy goes through
   MagicDNS, so the confirmation loses its channel. Deploy to
-  `100.92.46.97` instead by overriding the hostname:
-  `deploy .#homeserver --hostname 100.92.46.97`.
+  `fd7a:115c:a1e0::35:2e61` instead by overriding the hostname:
+  `deploy .#homeserver --hostname fd7a:115c:a1e0::35:2e61`.
 
 To see what is deployed: `ssh homeserver nixos-version --configuration-revision`.
 

@@ -87,13 +87,13 @@ in {
     # forces remote building even though the builder's system matches ours.
     # Requires ~/.ssh/id_ed25519 (authorized for nix-remote on the homeserver)
     # and its host key in known_hosts. Both routes to the homeserver are
-    # listed — tailscale (100.92.46.97, works from anywhere while the
+    # listed — tailscale (its fd7a:: address, works from anywhere while the
     # Tailscale app is connected) first, home LAN (192.168.2.54) as fallback;
     # nix skips an unreachable builder and tries the next. Trade-off:
     # switching needs the homeserver reachable — acceptable, since local
     # builds cannot work at all. x86_64-linux is listed too, since droid's
     # nushell is cross-compiled from it (droidNushellOverlay in flake.nix).
-    builders = ssh://nix-remote@${homeserver.tailnet4} aarch64-linux,x86_64-linux ; ssh://nix-remote@${homeserver.lan4} aarch64-linux,x86_64-linux
+    builders = ssh://nix-remote@[${homeserver.tailnet6}] aarch64-linux,x86_64-linux ; ssh://nix-remote@${homeserver.lan4} aarch64-linux,x86_64-linux
     builders-use-substitutes = true
     max-jobs = 0
   '';

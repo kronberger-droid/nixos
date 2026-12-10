@@ -46,11 +46,11 @@ Commands are Nushell unless they run over `ssh`, where the far side is bash.
 
 | Host | What | Tailnet address | Built by |
 |------|------|-----------------|----------|
-| `intelNuc` | Desktop. Holds the agenix editor key and the only admin ssh key. | `100.64.13.9` | `mkHost` |
+| `intelNuc` | Desktop. Holds the agenix editor key and the only admin ssh key. | `fd7a:115c:a1e0::1901:d09` | `mkHost` |
 | `spectre` | Convertible laptop | `100.116.232.46` | `mkHost` |
-| `P14E` | Laptop | `100.103.204.24` | `mkHost` |
-| `homeserver` | Always-on server, LAN `192.168.2.54` | `100.92.46.97` | `nixosSystem`, deployed with deploy-rs |
-| `droid` | Phone, nix-on-droid | `100.120.115.46` | `nixOnDroidConfiguration` |
+| `P14E` | Laptop | `fd7a:115c:a1e0::7f35:cc19` | `mkHost` |
+| `homeserver` | Always-on server, LAN `192.168.2.54` | `fd7a:115c:a1e0::35:2e61` | `nixosSystem`, deployed with deploy-rs |
+| `droid` | Phone, nix-on-droid | `100.120.115.46`, `fd7a:115c:a1e0::e301:734c` | `nixOnDroidConfiguration` |
 | `recovery` | Rescue ISO | none | `nix build .#recovery` |
 | `edgerouter` | EdgeOS router, LAN `192.168.2.1` | none, reached through the subnet route | not built by Nix, snapshot only |
 

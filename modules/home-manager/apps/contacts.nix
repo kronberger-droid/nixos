@@ -38,7 +38,7 @@ in {
       };
       remote = {
         type = "carddav";
-        url = "http://${hs.tailnet4}:5232/";
+        url = "http://[${hs.tailnet6}]:5232/";
         userName = "kronberger";
         # Plaintext CardDAV password from agenix (see security/agenix.nix).
         passwordCommand = ["cat" "/run/secrets/radicale-password"];
@@ -91,7 +91,7 @@ in {
         params = ["homeserver_remote"];
         children = [
           (d "type" ["carddav"])
-          (d "url" ["http://${hs.tailnet4}:5232/"])
+          (d "url" ["http://[${hs.tailnet6}]:5232/"])
           (d "username" ["kronberger"])
           {
             name = "password";

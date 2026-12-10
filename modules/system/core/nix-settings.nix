@@ -5,7 +5,7 @@
   ...
 }: let
   isHomeserver = config.networking.hostName == "homeserver";
-  homeserverIp = (import ../../shared/homeserver.nix).tailnet4;
+  homeserverIp = (import ../../shared/homeserver.nix).tailnet6;
 in {
   imports = [./nix-caches.nix];
 
@@ -95,7 +95,9 @@ in {
       {
         # The tailnet address, like the substituter in nix-caches.nix: root's
         # ssh has no `homeserver` alias, and the IP keeps MagicDNS out of it.
-        hostName = homeserverIp;
+        # Bracketed for the store URL; Nix strips the brackets before ssh
+        # sees the host, so the bare literal above still matches.
+        hostName = "[${homeserverIp}]";
         # The daemon protocol `flake --remote` already uses, not legacy ssh://.
         protocol = "ssh-ng";
         # The builder account on the homeserver: trusted Nix user, no sudo.

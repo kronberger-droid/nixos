@@ -535,8 +535,8 @@
       # remembering the IP. The trade-off is that a deploy which disturbs
       # tailscale on the target loses the magic-rollback confirmation
       # channel and rolls back for the wrong reason; the harmonia switch in
-      # hosts/homeserver notes one such case. Switch to 100.92.46.97 if that
-      # ever bites again.
+      # hosts/homeserver notes one such case. Switch to the tailnet6 address
+      # in modules/shared/homeserver.nix if that ever bites again.
       hostname = "homeserver";
       sshUser = "kronberger";
       user = "root";

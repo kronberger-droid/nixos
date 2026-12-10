@@ -89,7 +89,7 @@ in {
     enable = true;
     enableDefaultConfig = false;
     settings.homeserver = {
-      HostName = (import ../../modules/shared/homeserver.nix).tailnet4;
+      HostName = (import ../../modules/shared/homeserver.nix).tailnet6;
       User = "droid";
       IdentityFile = "~/.ssh/id_ed25519";
       IdentitiesOnly = "yes";

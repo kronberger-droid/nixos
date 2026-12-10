@@ -1,5 +1,5 @@
 {config, ...}: let
-  inherit (import ../../shared/homeserver.nix) tailnet4;
+  inherit (import ../../shared/homeserver.nix) tailnet6;
 in {
   nix.settings = {
     # Only caches that can hit. cache.nixos.org is the NixOS default and
@@ -14,7 +14,7 @@ in {
     ];
     extra-substituters =
       if config.networking.hostName != "homeserver"
-      then ["http://${tailnet4}:5001"]
+      then ["http://[${tailnet6}]:5001"]
       else [];
     connect-timeout = 5;
     fallback = true;

@@ -51,7 +51,7 @@ sudo dd if=(glob result-recovery/iso/*.iso | first) of=/dev/sdX bs=4M status=pro
        on the stick. The node is ephemeral and drops off the tailnet once
        the stick is gone. Check the cache answers:
        ```nu
-       curl -s http://100.92.46.97:5001/nix-cache-info
+       curl -s http://[fd7a:115c:a1e0::35:2e61]:5001/nix-cache-info
        ```
 3. [ ] Get the host's identity tarball onto the stick (the host's checklist
        says what is in it). The stick has no key another machine would

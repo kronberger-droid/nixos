@@ -35,8 +35,9 @@ in {
     settings = {
       # Bound wide and restricted at the firewall rather than bound to the
       # tailscale0 address directly: that address is host-specific, and the
-      # interface is not guaranteed to be up when this unit starts.
-      address = "0.0.0.0";
+      # interface is not guaranteed to be up when this unit starts. `::`
+      # takes IPv4 too, and the tailnet reaches this host over IPv6 only.
+      address = "::";
       inherit port;
       directory = dataDir;
 
