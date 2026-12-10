@@ -3,8 +3,12 @@
 # secrets for as long as the ciphertext exists, and git keeps it forever, so
 # a host that does not use a secret should not be able to open it.
 let
-  inherit (import ../modules/shared/host-keys.nix) intelNuc spectre homeserver P14E;
-  workstations = [intelNuc spectre P14E];
+  inherit (import ../modules/shared/host-keys.nix) intelNuc homeserver P14E;
+  # spectre is off the list: seldom booted, it would be the weakest holder
+  # of every workstation secret. To bring it back, switch it, add its
+  # recipient and `agenix -r`, as for a new host. Until then it boots
+  # without its secrets, login password included.
+  workstations = [intelNuc P14E];
   # The identity that edits and re-keys. intelNuc's host key for now: root
   # only and in a desktop that does not leave the house, unlike the laptops.
   # Meant to become a hardware key (age-plugin-yubikey), at which point this
@@ -89,7 +93,6 @@ in {
   # email check is skipped, thus not in plaintext. Only the named host
   # installs its file (security/agenix.nix); it and `editor` can re-key.
   "rbw-device-id-intelNuc.age".publicKeys = for [intelNuc];
-  "rbw-device-id-spectre.age".publicKeys = for [spectre];
   "rbw-device-id-P14E.age".publicKeys = for [P14E];
   # Mullvad WireGuard private key, one per host: each is a device on the
   # account with its own tunnel addresses (system/networking/mullvad.nix).
