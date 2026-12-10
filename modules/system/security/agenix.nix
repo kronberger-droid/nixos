@@ -95,6 +95,11 @@ in {
     // lib.optionalAttrs (builtins.pathExists "${inputs.self}/secrets/hackmd-token.age") {
       hackmd-token = mkSecret username "hackmd-token";
     }
+    # Tailscale API access token, one line, read on demand from the file.
+    # Gated the same way.
+    // lib.optionalAttrs (builtins.pathExists "${inputs.self}/secrets/tailscale-api-token.age") {
+      tailscale-api-token = mkSecret username "tailscale-api-token";
+    }
     # TU coLAB personal access token, one line, read by the colab MCP server
     # (users/kronberger.nix). Gated the same way.
     // lib.optionalAttrs (builtins.pathExists "${inputs.self}/secrets/colab-token.age") {

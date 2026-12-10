@@ -33,6 +33,11 @@ in {
   # HackMD API token (hackmd.io > Settings > API). Contents: the bare token,
   # one line. Read from the file on demand, not exported into the environment.
   "hackmd-token.age".publicKeys = for workstations;
+  # Tailscale API access token (admin console > Settings > Keys), for
+  # changing tailnet settings from the shell. Contents: the bare token
+  # (tskey-api-...), one line. Read on demand, not exported. Expires after
+  # at most 90 days, so expect to re-mint it.
+  "tailscale-api-token.age".publicKeys = for workstations;
   # TU coLAB (Confluence Data Center) personal access token, from colab's
   # profile > Settings > Personal Access Tokens. Contents: the bare token,
   # one line. Read by the colab MCP server at its start (users/kronberger.nix).
