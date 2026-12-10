@@ -311,6 +311,8 @@
       agenix.nixosModules.default
       # rage as age, and the agenix CLI built to match.
       ./modules/system/security/agenix-rage.nix
+      # The host's PQ identity, the age key the secrets move to.
+      ./modules/system/security/agenix-identity.nix
       lixModule
       {
         # The source this generation was built from, browsable on the machine

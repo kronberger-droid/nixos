@@ -57,7 +57,9 @@ in {
   # Read from /persist directly instead of through a bind mount over
   # /etc/ssh: agenix needs the key before any bind exists, and one path that
   # is right at every point of the boot beats two that agree later on.
-  # age.identityPaths follows this list.
+  # age.identityPaths follows this list, after the PQ identity, which is
+  # read from /persist for the same reason.
+  security.agenixIdentity.path = "${persist}/var/lib/agenix/identity.txt";
   services.openssh.hostKeys = [
     {
       path = "${persist}/etc/ssh/ssh_host_ed25519_key";
