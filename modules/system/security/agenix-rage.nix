@@ -33,5 +33,6 @@
     });
 in {
   age.ageBin = lib.getExe pkgs.rage;
-  environment.systemPackages = [agenixCli];
+  # rage itself too, for `rage-keygen -y` on the host identity.
+  environment.systemPackages = [agenixCli pkgs.rage];
 }
