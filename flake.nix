@@ -443,6 +443,24 @@
           })
         ];
       }).deploy-rs.lib;
+
+    # A workstation as a deploy-rs node, for switching one from another
+    # with magic rollback. ${username} needs a password for sudo there,
+    # unlike on the homeserver, so deploy-rs asks for it once and pipes it
+    # to every remote sudo, the rollback confirmation included.
+    workstationNode = host: {
+      hostname = host;
+      sshUser = "kronberger";
+      user = "root";
+      interactiveSudo = true;
+      magicRollback = true;
+      autoRollback = true;
+      confirmTimeout = 60;
+      activationTimeout = 240;
+      profiles.system.path =
+        deployLib.activate.nixos
+        self.nixosConfigurations.${host};
+    };
     armSystem = "aarch64-linux";
 
     # Droid's upstream-main nushell, cross-compiled from x86_64 rather than
@@ -549,6 +567,8 @@
         deployLib.activate.nixos
         self.nixosConfigurations.homeserver;
     };
+    deploy.nodes.intelNuc = workstationNode "intelNuc";
+    deploy.nodes.P14E = workstationNode "P14E";
 
     # `nix flake check` is the whole pre-switch gate, so nobody has to
     # hand-roll a loop over the hosts again.
@@ -561,7 +581,11 @@
           (_: c: c.pkgs.stdenv.hostPlatform.system == system)
           self.nixosConfigurations;
       in
-        inputs.deploy-rs.lib.${system}.deployChecks self.deploy
+        # The homeserver's node only. Both deploy-rs checks put every node's
+        # profile path in their build, so each node listed here costs a full
+        # system build. A workstation deploy builds its system anyway.
+        inputs.deploy-rs.lib.${system}.deployChecks (self.deploy
+          // {nodes = {inherit (self.deploy.nodes) homeserver;};})
         # One per host: evaluates the whole system without building it. The
         # drv path is written out with its context dropped, so forcing it
         # instantiates the toplevel but never realises it.
