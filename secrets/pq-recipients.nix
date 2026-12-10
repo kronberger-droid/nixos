@@ -2,8 +2,8 @@
 # of the identities security/agenix-identity.nix makes on each host's first
 # boot of that module. Read one off its host with
 #
-#   sudo rage-keygen -y /var/lib/agenix/identity.txt            # intelNuc, spectre
-#   sudo rage-keygen -y /persist/var/lib/agenix/identity.txt    # P14E, homeserver
+#   sudo rage-keygen -y /var/lib/agenix/identity.txt            # intelNuc, spectre, homeserver
+#   sudo rage-keygen -y /persist/var/lib/agenix/identity.txt    # P14E
 #
 # and paste it in place of the null. Nothing reads this file yet: re-keying
 # means secrets.nix importing it instead of modules/shared/host-keys.nix,
