@@ -15,6 +15,11 @@
   programs.zellij = {
     enable = true;
     settings = {
+      # Panes start $SHELL otherwise, which is bash here (the login shell, for
+      # `ssh homeserver <cmd>`), and a pane is no login shell, so the hop to nu
+      # in hosts/homeserver never fires. No --login: the panes inherit the
+      # environment of the `nu --login` that started zellij.
+      default_shell = lib.getExe pkgs.nushell;
       copy_on_select = true;
       # copy_command intentionally UNSET: with no command, zellij copies via the
       # terminal's OSC-52 escape, so a yank on this headless box lands in the
