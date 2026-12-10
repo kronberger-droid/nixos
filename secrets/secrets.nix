@@ -3,7 +3,7 @@
 # secrets for as long as the ciphertext exists, and git keeps it forever, so
 # a host that does not use a secret should not be able to open it.
 let
-  inherit (import ../modules/shared/host-keys.nix) intelNuc homeserver P14E;
+  inherit (import ./pq-recipients.nix) intelNuc homeserver P14E;
   # spectre is off the list: seldom booted, it would be the weakest holder
   # of every workstation secret. To bring it back, switch it, add its
   # recipient and `agenix -r`, as for a new host. Until then it boots
