@@ -27,7 +27,7 @@ in {
   mobileDevices = {
     nothing-phone = {
       id = "EIB56A6-BLR43CP-N6243GG-NNI6S3B-OFVE2NO-BA3QYZW-YPG5CUD-CEJTXA7";
-      addresses = ["tcp://100.120.115.46:22000"];
+      addresses = ["tcp://[fd7a:115c:a1e0::e301:734c]:22000"];
     };
   };
 }
