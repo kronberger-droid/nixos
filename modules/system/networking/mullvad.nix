@@ -115,6 +115,11 @@ in {
         netdevConfig = {
           Kind = "wireguard";
           Name = iface;
+          # Mullvad's figure for uplinks under 1500, not networkd's 1420.
+          # WireGuard over IPv4 adds 60 bytes, and a cable uplink measured
+          # 1452 to the relay, so 1420 sent every full packet out at 1480,
+          # fragmented or dropped: long streams stalled, short pages loaded.
+          MTUBytes = "1380";
         };
         wireguardConfig = {
           PrivateKeyFile = cfg.privateKeyFile;
@@ -126,6 +131,10 @@ in {
             PublicKey = cfg.relay.publicKey;
             Endpoint = cfg.relay.endpoint;
             AllowedIPs = ["0.0.0.0/0" "::/0"];
+            # Keeps the uplink's NAT mapping alive while the tunnel idles,
+            # so replies to a quiet connection are not dropped until the
+            # next packet out re-opens it.
+            PersistentKeepalive = 25;
           }
         ];
       };
@@ -182,6 +191,10 @@ in {
     };
 
     networking.networkmanager.unmanaged = [iface];
+
+    # `sudo wg show mullvad0`: handshake age and traffic, the first thing
+    # to read when the tunnel acts up.
+    environment.systemPackages = [pkgs.wireguard-tools];
 
     # Strict reverse-path filtering looks up the relay's replies without the
     # fwmark, finds the tunnel instead of the uplink and drops them.
