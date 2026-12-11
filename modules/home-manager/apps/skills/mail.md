@@ -19,7 +19,7 @@ Always pass `-a`; do not rely on the default (`gmx`).
 | `-a` | Address | Use |
 | --- | --- | --- |
 | `tuwien` | kronberger@iap.tuwien.ac.at | Default for anything sent. University, work, open source. |
-| `gmx` | martin.kronberger@gmx.at | Private mail. |
+| `gmx` | the private GMX address | Private mail. |
 
 Send from `tuwien` unless the mail is private or the thread is already on GMX.
 The login behind `tuwien` is `mkronber@intern.tuwien.ac.at`; the From address is
