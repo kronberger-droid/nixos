@@ -1,7 +1,6 @@
 # The host's own agenix identity: a post-quantum age key (ML-KEM-768 +
-# X25519), apart from the ssh host keys. Those stay for sshd, deploy-rs and
-# the build offload; they stop being what the secrets are encrypted to once
-# secrets/secrets.nix moves to the recipients in secrets/pq-recipients.nix.
+# X25519), and the only one agenix decrypts with. The ssh host keys stay for
+# sshd, deploy-rs and the build offload, and no secret is encrypted to them.
 #
 # A key derived from the ssh host key would not do: that key's public half
 # is on the network, a quantum computer gets the seed from it, and with the
@@ -11,8 +10,8 @@
 #
 #   sudo rage-keygen -y <path>
 #
-# Until the secrets are re-keyed to it, the key decrypts nothing and agenix
-# goes on with the ssh host keys after it in identityPaths.
+# A new host decrypts nothing until its recipient is in
+# secrets/pq-recipients.nix and the secrets are re-keyed on intelNuc.
 {
   config,
   lib,
@@ -32,13 +31,10 @@ in {
   };
 
   config = {
-    # agenix's default, the rsa and ed25519 host keys, with the PQ key
-    # first. A path that is not there yet is skipped with a warning.
-    age.identityPaths =
-      [cfg.path]
-      ++ map (k: k.path) (
-        lib.filter (k: k.type == "ed25519" || k.type == "rsa") config.services.openssh.hostKeys
-      );
+    # In place of agenix's default, the ssh host keys: every secret is
+    # encrypted to PQ recipients alone (age will not mix the two in a file),
+    # so a host key would only ever widen who can decrypt the old copies.
+    age.identityPaths = [cfg.path];
 
     systemd.services.agenix-identity = {
       description = "Generate the host's post-quantum agenix identity";
