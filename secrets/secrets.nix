@@ -9,10 +9,13 @@ let
   # recipient and `agenix -r`, as for a new host. Until then it boots
   # without its secrets, login password included.
   workstations = [intelNuc P14E];
-  # The identity that edits and re-keys. intelNuc's host key for now: root
-  # only and in a desktop that does not leave the house, unlike the laptops.
-  # Meant to become a hardware key (age-plugin-yubikey), at which point this
-  # line changes and `agenix -r` runs once.
+  # The identity that edits and re-keys: intelNuc's PQ key, root only and in
+  # a desktop that does not leave the house, unlike the laptops. Edit with
+  #
+  #   sudo agenix -e <name>.age -i /var/lib/agenix/identity.txt
+  #
+  # The hardware key once meant for this (age-plugin-yubikey) is out until
+  # PIV can do ML-KEM: a classic recipient on a file blocks the PQ ones.
   editor = intelNuc;
   # agenix evaluates this file on its own, without nixpkgs, hence no lib.
   for = hosts:
@@ -103,7 +106,7 @@ in {
   "mullvad-wg-key-homeserver.age".publicKeys = for [homeserver];
   # Server-only. The escrow is `editor` alone: a dead homeserver disk does
   # not take the cache signing key or the tunnel credentials with it as long
-  # as intelNuc's host key survives (4811a66 escrowed these to all three
+  # as intelNuc's agenix identity survives (4811a66 escrowed these to all three
   # workstations; 17d1aec narrowed them to the readers plus editor). After
   # editing this list the .age files must be re-encrypted (`agenix -r`)
   # where a current recipient's private key lives.

@@ -32,8 +32,8 @@ in {
   disk-layout.ephemeralRoot = true;
 
   fileSystems = {
-    # Mounted in the initrd: the ssh host key on it is the agenix identity
-    # and decrypts the login password before userborn runs (core/users.nix),
+    # Mounted in the initrd: the agenix identity on it decrypts the login
+    # password before userborn runs (core/users.nix),
     # and impermanence binds /etc/machine-id from it before systemd starts.
     ${persist} = {
       neededForBoot = true;
@@ -54,11 +54,10 @@ in {
     };
   };
 
-  # Read from /persist directly instead of through a bind mount over
-  # /etc/ssh: agenix needs the key before any bind exists, and one path that
-  # is right at every point of the boot beats two that agree later on.
-  # age.identityPaths follows this list, after the PQ identity, which is
-  # read from /persist for the same reason.
+  # The agenix identity and the host keys, read from /persist directly
+  # instead of through a bind mount: agenix needs its key before any bind
+  # exists, and one path that is right at every point of the boot beats two
+  # that agree later on.
   security.agenixIdentity.path = "${persist}/var/lib/agenix/identity.txt";
   services.openssh.hostKeys = [
     {

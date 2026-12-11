@@ -39,8 +39,7 @@
     "anthropic-api-key" # read by Pi via `!cat` in ~/.pi/agent/auth.json, never exported
   ];
 in {
-  # sshd itself (which agenix relies on for the host key) is configured in
-  # hardening.nix; this module used to restate three of its settings at the
+  # sshd itself is configured in hardening.nix; this module used to restate three of its settings at the
   # same priority, which only evaluated because the values happened to match.
 
   age.secrets =

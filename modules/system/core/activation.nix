@@ -12,7 +12,8 @@
 
   # Do not add system.etc.overlay.enable. Tried 2026-08-14: a live `switch`
   # replaces /etc with an erofs lowerdir plus an empty upper, hiding every
-  # non-store file. The ssh host keys go with it, so agenix decrypts nothing
-  # and every secret on the box is gone until reboot. Would need `boot` plus a
-  # reboot to adopt, and it is still experimental upstream.
+  # non-store file. The ssh host keys went with it, then also agenix's
+  # identity, so every secret on the box was gone until reboot (the identity
+  # has since moved to /var/lib/agenix). Would need `boot` plus a reboot to
+  # adopt, and it is still experimental upstream.
 }
