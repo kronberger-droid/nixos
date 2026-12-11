@@ -1,4 +1,5 @@
 {
+  lib,
   pkgs,
   username,
   ...
@@ -76,7 +77,20 @@
   # Twilight Princess PC port; needs a dump of the disc to play. Keyboard
   # input is off until it is picked as port 1's device in the controller
   # settings: aurora starts every port with no device bound.
-  environment.systemPackages = [pkgs.dusklight];
+  # The launcher entry goes through gamemoderun, so the gamemode settings
+  # above apply; `dusklight` from a shell still starts it bare.
+  environment.systemPackages = [
+    (pkgs.symlinkJoin {
+      name = "dusklight-gamemode";
+      paths = [pkgs.dusklight];
+      postBuild = ''
+        entry=share/applications/dev.twilitrealm.dusk.desktop
+        rm $out/$entry
+        sed 's|^Exec=|Exec=${lib.getExe' pkgs.gamemode "gamemoderun"} |' \
+          ${pkgs.dusklight}/$entry > $out/$entry
+      '';
+    })
+  ];
 
   users.users.${username}.extraGroups = ["gamemode"];
 
