@@ -15,7 +15,7 @@
 # One row per contact: "uid \t name \t emails \t phones".
 #
 # khard renders emails and phones as python dict reprs, e.g.
-#   {'home': ['zivildienst@wrk.at']}
+#   {'home': ['someone@example.org']}
 # Parsing that properly is not worth it: the picker only needs the row to be
 # searchable and readable, so the quoted values are scraped out and joined.
 def rows []: nothing -> list<string> {

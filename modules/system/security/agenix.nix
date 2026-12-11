@@ -26,7 +26,7 @@
     "pia-credentials" # PIA_USER=pXXXXXXX\nPIA_PASS=your_password
     "tuwien-vpn-password"
     "tuwien-vpn-totp"
-    "tunet-credentials" # TUNET_USERNAME=e12202316@student.tuwien.ac.at\nTUNET_PASSWORD=your_password
+    "tunet-credentials" # TUNET_USERNAME=<matrikelnr>@student.tuwien.ac.at\nTUNET_PASSWORD=your_password
   ];
 
   # Decrypted for the primary user (read directly from their session/tools).

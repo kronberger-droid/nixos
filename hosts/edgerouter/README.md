@@ -40,8 +40,8 @@ Neither yields a routable prefix for a LAN behind our own router.
 
 Measured: DHCPv6 answers `NoPrefixAvail` for both /56 (5 of 5) and /64 (3 of 3),
 and the reply carries `3ffe:501:ffff:101::1`, a deprecated 6bone example address
-that reads like placeholder data. SLAAC will still configure
-`2001:4bc9:b057:9a2b::/64` on eth0 and install a default route, but nothing
+that reads like placeholder data. SLAAC will still configure the ISP's
+/64 on eth0 and install a default route, but nothing
 routes past the gateway. An address appearing is not evidence of working v6.
 
 If this is ever retried, eth0 needs `accept_ra=2`, not `1`. With forwarding on,
