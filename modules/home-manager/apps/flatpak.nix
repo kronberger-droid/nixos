@@ -22,6 +22,16 @@
     mDMEautPJRYJKwYBBAHaRw8BAQdAt/rmt5fOquYPXrjTiPaNmaWXeG2xkj4WjjAEF1EP67S0G0xhZHliaXJkIEZsYXRwYWsgcmVwb3NpdG9yeYivBBMWCgBXFiEElDbt2KMjAq1bm8gP2UGptTxEhJYFAmrsbFMbFIAAAAAABAAObWFudTIsMi41KzEuMTIsMCwzAhsDBQsJCAcCAiICBhUKCQgLAgQWAgMBAh4HAheAAAoJENlBqbU8RISWqqIA/3cNWn3aHNQjTY9wDPUnSncfqZsBuebb2NZh9borxhOYAP4o0hwUZiIstc8X5iTWh5z1YRGkd0qDtBerck3u52jeAA==
     EOF
   '';
+
+  # Opensidian is on no remote, only in its GitHub releases as a bundle, so
+  # update.auto never moves it: a new release means bumping both lines here.
+  # nix-flatpak reinstalls when the hash string changes.
+  opensidianVersion = "0.9.8";
+  opensidianHash = "sha256-lIBsHbEcMjz6xA133QVx9QP8/vgCFcChXx/EVQzAdfM=";
+  opensidianBundle = pkgs.fetchurl {
+    url = "https://github.com/jpzk/opensidian/releases/download/v${opensidianVersion}/opensidian-${opensidianVersion}-x86_64.flatpak";
+    hash = opensidianHash;
+  };
 in {
   # For the Flatpak apps only, see the global override below. The session
   # finds the theme in the profile.
@@ -61,6 +71,13 @@ in {
       # Electron's own init. The likely cause is nixpkgs' Electron, newer
       # than the one Obsidian ships for; Flathub bundles the matching one.
       "md.obsidian.Obsidian"
+      # Trial run beside Obsidian on the same vault. Its GNOME 49 runtime
+      # comes from Flathub.
+      {
+        appId = "dev.koto.opensidian";
+        bundle = "${opensidianBundle}";
+        sha256 = opensidianHash;
+      }
     ];
 
     overrides = {
@@ -129,6 +146,15 @@ in {
         };
         "Session Bus Policy"."org.freedesktop.secrets" = "none";
       };
+      # The bundle grants all of $HOME and no network. Its community plugins
+      # are the same unaudited JS as Obsidian's, so the same cut to where
+      # vaults live. The network stays off.
+      "dev.koto.opensidian".Context.filesystems = [
+        "!home"
+        "~/Documents/notes"
+        "~/Projects"
+        "xdg-download"
+      ];
     };
 
     # The remotes ship security fixes on their own schedule, so pull them weekly
