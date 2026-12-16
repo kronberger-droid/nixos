@@ -44,6 +44,9 @@
           ../modules/system/boot/ephemeral-root.nix
           ../modules/system/boot/secureboot-tpm.nix
           ../modules/system/core/activation.nix
+          # ephemeral-root.nix sets where the identity lives.
+          inputs.agenix.nixosModules.default
+          ../modules/system/security/agenix-identity.nix
         ];
 
         networking.hostName = "testhost";
