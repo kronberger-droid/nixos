@@ -370,9 +370,9 @@
   '';
 
   # The single exception to asking before a push: `main` of the context
-  # repo, to its GitHub origin and nowhere else. A wrap already waits for
-  # Martin's yes on the diff, so the permission prompt on the push only
-  # asked the same question twice. An `allow` rule loses to the `ask` on
+  # repo, to its GitHub origin and nowhere else. A wrap runs through without
+  # asking: the repo is private, holds only notes, and git undoes a bad one,
+  # so a yes on every diff bought nothing. An `allow` rule loses to the `ask` on
   # `git push`, hence a command of its own, which takes no arguments so
   # the rule cannot be stretched to anything else. The origin check
   # keeps a re-pointed remote from turning it into a push anywhere.
@@ -409,7 +409,7 @@
       # `$defaults` keeps the built-in rules, which this only adds to.
       autoMode.soft_deny = [
         "$defaults"
-        "Anything that leaves this machine or becomes visible to someone else: pushing commits, branches or tags; opening, updating, merging or commenting on pull requests and issues; deploying to another host; publishing a package or release; sending mail. Confirm each one on its own, however the command is written. Permission granted for one such action does not carry to the next, and a task that plainly ends in one of these still needs that step confirmed when it arrives. The one exception is the bare command `context-push`, which pushes the context repo after a wrap Martin has approved."
+        "Anything that leaves this machine or becomes visible to someone else: pushing commits, branches or tags; opening, updating, merging or commenting on pull requests and issues; deploying to another host; publishing a package or release; sending mail. Confirm each one on its own, however the command is written. Permission granted for one such action does not carry to the next, and a task that plainly ends in one of these still needs that step confirmed when it arrives. The one exception is the bare command `context-push`, which pushes the context repo at the end of a wrap. A wrap needs no confirmation, neither for its commit in that repo nor for this push."
       ];
 
       # Unset, Claude Code appends "End git commit messages with:

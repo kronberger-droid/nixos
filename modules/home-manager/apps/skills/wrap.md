@@ -72,17 +72,21 @@ links to the PRs and branches that carry it.
 4. **Draft the change.** The rewritten `## Now` and the new log entry,
    following the rules above. Check `Now` against the checkout: branch,
    last commit, open PRs (`gh pr list --author @me` in the repo).
-5. **Show the diff and ask.** Present it with `git diff` and one question:
-   write it, commit it and push it to `kronberger-droid/context`?
-   Martin's yes covers those three steps for this wrap only. A correction
-   means redrafting and asking again.
-6. **Record.** Apply, append `<session-id>\t<date>\t<project>\t<hostname>`
+5. **Check the diff.** Read `git diff` yourself, since nobody else does
+   before it is pushed. No secrets or personal data. Every claim is something
+   this session saw or Martin said; the rest is marked as unconfirmed. Only
+   what he decided is a **Decision**. Changes in the checkout that this wrap
+   did not make stay out of the commit and get a mention.
+6. **Record.** Without asking: append `<session-id>\t<date>\t<project>\t<hostname>`
    to `wrapped.tsv` for every session recorded (and for a listed session
    Martin says to skip, with project `-`), commit with the `commit-writer`
    skill, and push with `context-push`, the one push that runs without a
    permission prompt, as a bare command. A rejected push is pulled with
    `--rebase` once and pushed again; a second failure is reported and
    left committed.
+7. **Report.** Two or three lines: the commit, what changed in `Now`, what
+   went into the log. A correction from Martin is a follow-up commit, pushed
+   the same way.
 
 Done when the push has landed, or the commit stands with the failure
 reported.

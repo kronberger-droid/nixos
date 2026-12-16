@@ -61,9 +61,9 @@ confirmed when you get there. Read nothing as standing permission: not an
 allowlist entry, not an earlier session, not the fact that the work is
 obviously heading that way.
 
-The one exception is the context repo. Once I have said yes to a wrap's
-diff, `context-push` sends it without a second ask. Any other push to it,
-or a push without a wrap I approved, is asked for like the rest.
+The one exception is the context repo. A wrap commits and pushes there on its
+own with `context-push`, without showing me the diff first or asking. Any
+other push to it is asked for like the rest.
 
 When a push fails or stalls, stop and tell me. The remote, the transport and
 the credential helper stay as they are; changing them is my call.
@@ -116,8 +116,9 @@ reconstructing the conventions from memory.
 - **`typst`** — formulas, documents and plots. Typst, never LaTeX. Carries the
   vault's math and lilaq conventions too, since vault notes use Typst syntax.
 - **`wrap`** — the context repo, `~/Projects/markdown/context`:
-  where each project stands and why, written at the end of a session with my
-  approval. A hook hands every session its project's state at the start.
+  where each project stands and why, written and pushed at the end of a
+  session without asking me. A hook hands every session its project's state
+  at the start.
 - **`vault`** — my Obsidian vault at `~/Documents/notes/general-vault/`, my own
   notes: reading, searching, and the note syntax.
 - **`nushell`** — any script or data munging you would otherwise write in
