@@ -285,6 +285,7 @@
       # homeserver's Claude Code sandbox account imports too. Additive, so
       # nothing else is rebuilt.
       inputs.rust-overlay.overlays.default
+      (import ./modules/shared/nix-direnv-overlay.nix)
       (final: _: {
         claude-code-bin = inputs.claude-code.packages.${system}.claude-code;
         # What an update would change beyond the closure diff; used by hand
