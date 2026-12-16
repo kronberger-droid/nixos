@@ -41,7 +41,7 @@ through MagicDNS.
   Syncthing discovery. Not on the attribute: the homeserver, which keeps
   IPv4 for wiesinger's containers (Docker publishes their ports on IPv4
   only); the phone, which needs IPv4 for the exit node and the
-  `192.168.2.0/24` subnet route; the tablet `kites`, which only takes
+  `192.168.2.0/24` subnet route; the tablet `slate`, which only takes
   Taildrop files; and the tagged lab servers euler and gauss.
 - The MagicDNS resolver itself, `100.100.100.100`, can still land in the
   carrier range, so DNS on the phone may drop now and then. Nothing here
