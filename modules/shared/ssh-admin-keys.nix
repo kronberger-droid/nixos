@@ -10,4 +10,5 @@
 #   ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_admin -C kronberger@<host>-admin
 {
   intelNuc = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOkV0U5ZRxVw7jES8CD6SPI7o/N2wf6azR7b3ZdTCSm2 kronberger@intelNuc-admin";
+  P14E = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG/d/SEGusIr+mjhVm8xsnDzXHQPtCRf7wnd+TVB7agI kronberger@P14E-admin";
 }

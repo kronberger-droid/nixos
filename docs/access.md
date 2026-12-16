@@ -18,18 +18,22 @@ ssh kronberger@192.168.2.54                     # from the LAN, without the tail
 `homeserver` resolves through MagicDNS. The login shell is bash on purpose, so
 commands sent over ssh are POSIX sh; an interactive login execs into nu.
 
-From intelNuc every login to the homeserver signs with the admin key,
-`~/.ssh/id_ed25519_admin`, straight from disk and never through the agent. It
-has a passphrase. A control master keeps the connection for two minutes, so a
-deploy's several connections ask once. The laptops have no admin key yet and
-use their everyday key (`modules/shared/ssh-admin-keys.nix` explains the
-split and how to make one).
+From intelNuc and P14E, `ssh homeserver` signs with that machine's own admin
+key, `~/.ssh/id_ed25519_admin`, straight from disk and never through the agent.
+It has a passphrase. A control master keeps the connection for two minutes, so
+a deploy's several connections ask once. `modules/shared/ssh-admin-keys.nix`
+explains the split and how to make a key. By address instead of by name, add
+`-i ~/.ssh/id_ed25519_admin`.
+
+Adding a machine's admin key shuts its everyday key out of the homeserver, so
+deploy that change from a machine that already has one. From the new machine,
+deploy-rs loses its confirmation connection and rolls back.
 
 Accounts on the box (`hosts/homeserver/configuration.nix`):
 
 | Account | For | Who gets in | Power |
 |---------|-----|-------------|-------|
-| `kronberger` | Administration, deploy-rs | Workstation keys; intelNuc with the admin key only | `wheel`, passwordless sudo |
+| `kronberger` | Administration, deploy-rs | Workstation keys; intelNuc and P14E with their admin keys only | `wheel`, passwordless sudo |
 | `nix-remote` | Remote builds, `flake -r`, the phone's builder | Workstation keys, workstation host keys and the phone key, the last two store-only | Trusted Nix user, no sudo. Still root-equivalent through the daemon. |
 | `droid` | The phone | The phone's key | May run `claude-sandbox-open`, `claude-sandbox-close` and `claude-sandbox-grant` through sudo, nothing else |
 | `wiesinger` | His container deployments | His two keys | `docker` group |
