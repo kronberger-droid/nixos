@@ -51,6 +51,18 @@
     }
   ];
 
+  # Same trim: the README is install instructions.
+  nushellReleaseNotes = pkgs.linkFarm "nushell-release-notes-skill" [
+    {
+      name = "SKILL.md";
+      path = "${inputs.nushell-release-notes}/SKILL.md";
+    }
+    {
+      name = "LICENSE";
+      path = "${inputs.nushell-release-notes}/LICENSE";
+    }
+  ];
+
   # The one Nushell skill. The hub, the verified cheatsheet and the testing
   # guide are local (skills/nushell/); the nu_scripts project's own Nushell
   # skill contributes its reference files as references/upstream/, linked from
@@ -142,6 +154,7 @@ in {
     // {
       humanizer = humanizer;
       nushell = nushellSkill;
+      nushell-release-notes = nushellReleaseNotes;
       prose-sweep = proseSweep;
       blast-radius = ./skills/blast-radius;
       show-me = ./skills/show-me;

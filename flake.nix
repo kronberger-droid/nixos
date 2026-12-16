@@ -125,6 +125,12 @@
       url = "github:blader/humanizer";
       flake = false;
     };
+    # How to write the release-notes section of a nushell PR, by Tim Hesse
+    # (cptpiepmatz, MIT). github-voice hands that one section over to it.
+    nushell-release-notes = {
+      url = "github:cptpiepmatz/nushell-release-notes-skill";
+      flake = false;
+    };
     # Nushell Agent Skill from nushell/nu_scripts (MIT). Written by Mussar
     # (0x4D5352, PR #1231), merged by Daren Schroeder (fdncred), with later
     # fixes from AucaCoyan and nextgenthemes. Only its reference files are used:

@@ -802,6 +802,22 @@
         "type": "github"
       }
     },
+    "nushell-release-notes": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796720224,
+        "narHash": "sha256-ObtZHd7D3uz5cBe9ZT3u1D3A8beXj7HQpkcJXynr/+c=",
+        "owner": "cptpiepmatz",
+        "repo": "nushell-release-notes-skill",
+        "rev": "948c89a565e1fa78758374ebd6f32d1bb283f8b7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cptpiepmatz",
+        "repo": "nushell-release-notes-skill",
+        "type": "github"
+      }
+    },
     "oo7-nixos": {
       "inputs": {
         "nixpkgs": [
@@ -917,6 +933,7 @@
         "nixpkgs-zotero": "nixpkgs-zotero",
         "nu-scripts": "nu-scripts",
         "nushell": "nushell",
+        "nushell-release-notes": "nushell-release-notes",
         "oo7-nixos": "oo7-nixos",
         "rio-upstream": "rio-upstream",
         "rust-overlay": "rust-overlay_2",

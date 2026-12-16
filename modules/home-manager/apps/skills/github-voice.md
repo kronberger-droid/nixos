@@ -88,6 +88,9 @@ day after its last change, which is as long as a draft matters.
   under `docs/`, any `.github/PULL_REQUEST_TEMPLATE/` directory, and whatever
   `CONTRIBUTING.md` says about PRs. Fill that template's headings and tick its
   checklists; the voice rules here apply inside it.
+- **A `nushell/nushell` PR's release-notes section** (`User-facing changes`)
+  comes from the `nushell-release-notes` skill: load it for that section, and
+  its rules win there, since the text gets copied into the release notes.
 - **Fall back to reedline's template** when the repo ships none, comments
   stripped (upstream lives at
   `nushell/reedline/.github/pull_request_template.md`):
