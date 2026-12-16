@@ -55,7 +55,8 @@ gets in everywhere once its public key is added to that file and the hosts
 are switched.
 
 The phone has its own key and is deliberately not in that set. It reaches the
-homeserver's `droid` and `nix-remote` accounts and nothing else.
+homeserver's `droid` and `nix-remote` accounts, and `kronberger` on the
+workstations (`modules/shared/phone-key.nix`).
 
 ## Matrix and the WhatsApp bridge
 
