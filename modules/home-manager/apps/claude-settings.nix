@@ -147,8 +147,9 @@ in {
   # blast-radius, show-me, resolving-merge-conflicts and the testing guide in
   # the nushell skill are his; nu-pr-review and nu-pr-recheck are his workflows
   # adapted here: Linux paths and a checkout in ~/Projects/rust, github-voice
-  # instead of his voice, no Copilot badges, no memory notes, and a fresh
-  # confirmation before anything is posted to GitHub.
+  # instead of his voice, no Copilot badges, no memory notes, PR code run in a
+  # jail, and a plan of MCP calls for a pending review, confirmed afresh, where
+  # his script posts directly. Last synced with his pack of 2026-12-09.
   claude.skillDirs =
     mattSkills
     // {
