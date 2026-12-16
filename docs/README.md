@@ -46,7 +46,7 @@ Commands are Nushell unless they run over `ssh`, where the far side is bash.
 
 | Host | What | Tailnet address | Built by |
 |------|------|-----------------|----------|
-| `intelNuc` | Desktop. Holds the agenix editor key and the only admin ssh key. | `fd7a:115c:a1e0::1901:d09` | `mkHost` |
+| `intelNuc` | Desktop. Holds the agenix editor key. | `fd7a:115c:a1e0::1901:d09` | `mkHost` |
 | `spectre` | Convertible laptop | `100.116.232.46` | `mkHost` |
 | `P14E` | Laptop | `fd7a:115c:a1e0::7f35:cc19` | `mkHost` |
 | `homeserver` | Always-on server, LAN `192.168.2.54` | `fd7a:115c:a1e0::35:2e61` | `nixosSystem`, deployed with deploy-rs |
