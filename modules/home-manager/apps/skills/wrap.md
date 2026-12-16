@@ -33,7 +33,7 @@ status: active
 ## Now
 
 - Where it stands, one item per line.
-- Open PR: #1240, frame painter v2 (draft).
+- Merge order: #1240 before #1243, which is based on it.
 - Taken: the resize fix, by the session on branch `fix/resize`.
 - Next: the one step that comes after this.
 
@@ -51,10 +51,13 @@ status: active
 - **Now is rewritten, never appended to.** It describes the present only.
   Whatever stops being true leaves it; history lives in the log.
 - **Now holds at most 350 words**, since every new session is handed all of
-  it. One item per line, a sentence or two each. Every open PR and every
-  piece of work a session has taken gets its own line, so the next session
-  finds it at a glance. Reasons go to the log, instructions to the repo's
-  docs or `CLAUDE.md`.
+  it, and `context-push` refuses one that grew past that. One item per
+  line, a sentence or two each. Every piece of work a session has taken
+  gets its own line, so the next session finds it at a glance. Reasons go
+  to the log, instructions to the repo's docs or `CLAUDE.md`.
+- **Now holds what no tool can look up.** The start hook lists open PRs,
+  recent branches and worktrees live. Now names one only for what git does
+  not say: its merge order, what it waits on, who is on it.
 - **Log entries are newest first**, one `###` heading per session with the
   date and a short title. An entry holds decisions with their reasons and
   learnings that a later session would otherwise rediscover. What git or
@@ -100,7 +103,8 @@ status: active
    skill, and push with `context-push`, the one push that runs without a
    permission prompt, as a bare command. A rejected push is pulled with
    `--rebase` once and pushed again; a second failure is reported and
-   left committed.
+   left committed. When `context-push` refuses a `## Now` over the cap,
+   shorten it, amend the commit and push again.
 7. **Report.** Two or three lines: the commit, what changed in `Now`, what
    went into the log. A correction from Martin is a follow-up commit, pushed
    the same way.

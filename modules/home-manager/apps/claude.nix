@@ -376,10 +376,19 @@
   # `git push`, hence a command of its own, which takes no arguments so
   # the rule cannot be stretched to anything else. The origin check
   # keeps a re-pointed remote from turning it into a push anywhere.
+  #
+  # It also holds each `## Now` to the word cap of skills/wrap.md, since every
+  # session is handed all of it. A file already over may still shrink step by
+  # step, it just cannot grow.
   contextPush = pkgs.writeShellApplication {
     name = "context-push";
-    runtimeInputs = [pkgs.git];
+    runtimeInputs = [pkgs.git pkgs.gnused pkgs.coreutils];
     text = ''
+      cap=350
+      now_words() {
+        { git show "$1:$2" 2>/dev/null || true; } | sed -n '/^## Now$/,/^## Log$/p' | wc -w
+      }
+
       cd ${lib.escapeShellArg cfg.contextRepo}
       url=$(git remote get-url origin)
       case "$url" in
@@ -393,6 +402,16 @@
         echo "context-push: not on main" >&2
         exit 1
       fi
+      too_long=0
+      while IFS= read -r file; do
+        new=$(now_words HEAD "$file")
+        old=$(now_words origin/main "$file")
+        if [ "$new" -gt "$cap" ] && [ "$new" -gt "$old" ]; then
+          echo "context-push: ## Now in $file has $new words, up from $old; the cap is $cap. Shorten it, amend the commit and push again." >&2
+          too_long=1
+        fi
+      done < <(git diff --name-only origin/main...HEAD -- projects/)
+      [ "$too_long" = 0 ] || exit 1
       git push origin main
     '';
   };
@@ -462,9 +481,21 @@
       autoMemoryEnabled = false;
     }
     # No matcher: after a compaction or /clear the project state is gone
-    # from context too, and the hook only pulls on a fresh start.
+    # from context too, and the hook only pulls on a fresh start. On a prompt
+    # the same script reports what other sessions changed meanwhile.
     // lib.optionalAttrs (cfg.contextRepo != null) {
       hooks.SessionStart = [
+        {
+          hooks = [
+            {
+              type = "command";
+              command = "${contextHook} ${lib.escapeShellArg cfg.contextRepo}";
+              timeout = 15;
+            }
+          ];
+        }
+      ];
+      hooks.UserPromptSubmit = [
         {
           hooks = [
             {
@@ -548,7 +579,8 @@ in {
       description = ''
         Checkout of the context repo. When set, a SessionStart hook
         pulls it and hands each session its project's state and the
-        sessions no wrap recorded (skills/wrap.md). A missing checkout
+        sessions no wrap recorded (skills/wrap.md), and a UserPromptSubmit
+        hook reports changes to that state. A missing checkout
         makes the hook a no-op, so the path can be set before the clone.
       '';
     };

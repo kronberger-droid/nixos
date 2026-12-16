@@ -17,8 +17,8 @@ reviews, so every edit you make is a proposal.
    it. A decision whose reason still holds stays, however old.
 2. **Now.** Word counts, taken before your edits, are at the end of this
    prompt. Over the wrap rules' cap: tighten it to fit, dropping what the
-   log already says and moving there what it lacks. Keep every link, every
-   open PR and every piece of taken work.
+   log already says and moving there what it lacks. Keep every link and
+   every piece of taken work.
 3. **Flag, do not change:**
    - a Now line whose "(as of <date>)" is more than four weeks old
    - a project with `status: active` whose newest log entry is more than
