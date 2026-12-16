@@ -32,8 +32,10 @@ status: active
 
 ## Now
 
-Ten to fifteen lines: where it stands, what is open, the next step, and
-links to the PRs and branches that carry it.
+- Where it stands, one item per line.
+- Open PR: #1240, frame painter v2 (draft).
+- Taken: the resize fix, by the session on branch `fix/resize`.
+- Next: the one step that comes after this.
 
 ## Log
 
@@ -48,10 +50,21 @@ links to the PRs and branches that carry it.
 - `status` is `active`, `paused` or `done`.
 - **Now is rewritten, never appended to.** It describes the present only.
   Whatever stops being true leaves it; history lives in the log.
+- **Now holds at most 350 words**, since every new session is handed all of
+  it. One item per line, a sentence or two each. Every open PR and every
+  piece of work a session has taken gets its own line, so the next session
+  finds it at a glance. Reasons go to the log, instructions to the repo's
+  docs or `CLAUDE.md`.
 - **Log entries are newest first**, one `###` heading per session with the
   date and a short title. An entry holds decisions with their reasons and
   learnings that a later session would otherwise rediscover. What git or
   the PR already records stays out.
+- **A replaced entry says so itself**, since a search may land on it alone.
+  Put `**Superseded <date>**:` with the new fact in a few words at the start
+  of the old bullet, ahead of its `**Decision**` or `**Learned**`, and leave
+  the rest as written. `<date>` is the log entry that holds now; when that
+  one is replaced too, update the older marks to the newest. A fact that an
+  open PR will change is marked once the PR is merged.
 - Durable material too long for a log entry goes to `reference/`, linked
   from the log.
 
@@ -71,7 +84,11 @@ links to the PRs and branches that carry it.
    nowhere.
 4. **Draft the change.** The rewritten `## Now` and the new log entry,
    following the rules above. Check `Now` against the checkout: branch,
-   last commit, open PRs (`gh pr list --author @me` in the repo).
+   last commit, open PRs (`gh pr list --author @me` in the repo). Count it,
+   and cut until it fits the cap:
+   `sed -n '/^## Now$/,/^## Log$/p' projects/<slug>.md | wc -w`.
+   Then search the log for what the new entry corrects or reverses, and mark
+   each hit as superseded.
 5. **Check the diff.** Read `git diff` yourself, since nobody else does
    before it is pushed. No secrets or personal data. Every claim is something
    this session saw or Martin said; the rest is marked as unconfirmed. Only

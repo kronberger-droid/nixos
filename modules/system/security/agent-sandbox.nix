@@ -681,7 +681,7 @@ in {
           LoadCredential = lib.optional (config.age.secrets ? claude-github-token) "github-token:${config.age.secrets.claude-github-token.path}";
           ExecStart = lib.getExe (pkgs.writeShellApplication {
             name = "claude-context-consolidate";
-            runtimeInputs = [pkgs.git pkgs.gh pkgs.coreutils];
+            runtimeInputs = [pkgs.git pkgs.gh pkgs.coreutils pkgs.gnused];
             text = ''
               # Its own clone, not ~/Projects/markdown/context: switching
               # branches there would move the checkout that sessions and
@@ -708,6 +708,16 @@ in {
               branch="consolidate/$(date +%F)"
               git switch --quiet -C "$branch" origin/main
 
+              # The pass has no shell to count words with.
+              prompt=$(mktemp)
+              {
+                cat ${./claude-context-consolidate.md}
+                printf '\n## Words in each Now\n\n'
+                for f in projects/*.md; do
+                  printf -- '- %s: %s\n' "$f" "$(sed -n '/^## Now$/,/^## Log$/p' "$f" | wc -w)"
+                done
+              } > "$prompt"
+
               env -u GH_TOKEN ${lib.getExe' pkgs.claude-code-bin "claude"} -p \
                 --permission-mode acceptEdits \
                 --allowedTools Read Edit Write Glob Grep \
@@ -717,7 +727,7 @@ in {
                 # its asides into the summary in a trial run.
                 enabledPlugins."explanatory-output-style@claude-plugins-official" = false;
               })} \
-                < ${./claude-context-consolidate.md}
+                < "$prompt"
 
               summary=$(mktemp)
               if [ -f .consolidate-summary.md ]; then

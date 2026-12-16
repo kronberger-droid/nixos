@@ -80,6 +80,12 @@ day after its last change, which is as long as a draft matters.
 - **The body states the change and its user-visible effect.** Measurements,
   investigation history and residual caveats stay in the session or the commit
   log unless I ask for them.
+- **Look again before drafting, and before handing back a branch without a
+  PR.** Other sessions work in parallel, and the project state from the
+  session start is a snapshot that may be hours old. Pull the context repo
+  (`git -C ~/Projects/markdown/context pull --ff-only`), read the project's
+  `## Now` again, and run `gh pr list` on the target repo. When another PR or
+  session covers the same ground, tell me first.
 
 - Conventional-commit title, scope in parens, `!` for breaking:
   `feat(vi)!: visual mode on a unified Cursor + rest-policy model`.
