@@ -507,21 +507,20 @@ in {
         # not even on loopback. Bare IPs need no bootstrap, and DoH rides
         # TCP/443, which the block does not touch.
         #
-        # Mullvad first, so tailnet clients using this box as exit node get
-        # Mullvad DNS too: tailscaled answers their queries through blocky,
-        # from the server itself, so they take the home uplink, never the
-        # tunnel (mullvad-exit.nix only routes what arrives on tailscale0).
-        # The unfiltered resolver, since blocky does the blocking. Its
-        # certificate names only dns.mullvad.net, so `#` hands blocky the
-        # name to verify (and send as SNI) while it still dials the bare IP.
-        # Quad9 is the fallback and answers on its bare addresses. `strict`
-        # keeps it a fallback: the default parallel_best would send it half
-        # of all queries.
+        # Tailnet clients using this box as exit node end up here too:
+        # tailscaled answers their queries through blocky, from the server
+        # itself, so they take the home uplink, never the tunnel
+        # (mullvad-exit.nix only routes what arrives on tailscale0).
+        #
+        # Two operators rather than two addresses of one: Mullvad, first here
+        # until it shut its public resolvers down in November 2026, took all
+        # of its addresses with it. Both certificates name the bare IP.
+        # `strict` keeps Cloudflare a fallback: the default parallel_best
+        # would send it half of all queries.
         strategy = "strict";
         groups.default = [
-          "https://194.242.2.2/dns-query#dns.mullvad.net"
           "https://9.9.9.9/dns-query"
-          "https://149.112.112.112/dns-query"
+          "https://1.1.1.1/dns-query"
         ];
         # Serve right away and keep retrying, rather than refusing to start
         # while the uplink is down. dns-healthcheck tells the two apart.
@@ -533,8 +532,8 @@ in {
       # blocky itself, and plain DNS anywhere else is blocked. So the same
       # IP-literal DoH as the upstreams.
       bootstrapDns = [
-        {upstream = "https://194.242.2.2/dns-query#dns.mullvad.net";}
         {upstream = "https://9.9.9.9/dns-query";}
+        {upstream = "https://1.1.1.1/dns-query";}
       ];
 
       # Local names for the services on this box. They answer with the

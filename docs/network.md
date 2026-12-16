@@ -76,8 +76,8 @@ The LAN's resolver is blocky on the homeserver, port 53. DHCP hands out
 
 This is forced, not a preference. The ISP blocks outbound UDP/53 to every
 destination, so nothing that speaks plain DNS can resolve anything. blocky
-talks DNS over HTTPS to IP-literal upstreams (Mullvad first, Quad9 as
-fallback), which the block does not touch.
+talks DNS over HTTPS to IP-literal upstreams (Quad9 first, Cloudflare
+as fallback), which the block does not touch.
 
 The consequence: when the homeserver is down, LAN DNS is down, and there is
 no fallback this line allows. `dns-healthcheck` runs every five minutes on

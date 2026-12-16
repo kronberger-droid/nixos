@@ -71,14 +71,14 @@ in {
       };
     };
 
-    # Mullvad's public base.dns.mullvad.net (ads, trackers, malware), the
-    # nearest thing to blocky while away from it, asked through the tunnel.
-    # Not the in-tunnel filtering resolvers the config generator offers:
-    # those are 100.64.0.x, Tailscale's CGNAT range, and its firewall drops
-    # 100.64/10 arriving off tailscale0.
+    # Quad9 (blocks malware, not ads), asked through the tunnel, so it sees
+    # the relay's address. Mullvad's own public resolvers shut down in
+    # November 2026. Not the in-tunnel filtering resolvers the config
+    # generator offers: those are 100.64.0.x, Tailscale's CGNAT range, and
+    # its firewall drops 100.64/10 arriving off tailscale0.
     dns = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = ["194.242.2.4#base.dns.mullvad.net" "2a07:e340::4#base.dns.mullvad.net"];
+      default = ["9.9.9.9#dns.quad9.net" "149.112.112.112#dns.quad9.net" "2620:fe::fe#dns.quad9.net"];
       description = "Resolvers asked through the tunnel, over DoT";
     };
 
