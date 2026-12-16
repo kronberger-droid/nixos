@@ -24,7 +24,7 @@ imports up from the file you changed until you hit one of these roots:
 | Root | Hosts |
 |------|-------|
 | `hosts/<name>/configuration.nix` | that host |
-| `hosts/common.nix`, `modules/home-manager/users/kronberger.nix` | the workstations: `intelNuc`, `P14E`, and `spectre`, which is retired but still defined |
+| `hosts/common.nix`, `modules/home-manager/users/kronberger.nix` | the workstations: `intelNuc`, `P14E`, and `spectre`, which is seldom booted and holds no keys to the other hosts |
 | `modules/home-manager/users/kronberger-server.nix` | `homeserver` |
 | `modules/home-manager/users/claude.nix` | the sandbox account, on every host that enables `security.agentSandbox` |
 | `hosts/droid/home.nix` | `droid` |

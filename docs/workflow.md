@@ -129,14 +129,15 @@ saying what has to happen before the pin can go.
 
 agenix. Encrypted files in `secrets/`, the recipients of each in
 `secrets/secrets.nix`, decrypted at activation to `/run/secrets/<name>` with
-the host's ssh host key.
+the host's own post-quantum age key, `/var/lib/agenix/identity.txt` (under
+`/persist` on P14E).
 
 Each secret is readable by the hosts that use it plus the editor, which is
-intelNuc's host key. So editing happens on intelNuc, as root:
+intelNuc's key. So editing happens on intelNuc, as root:
 
 ```nu
 cd ~/Projects/nix/nixos/secrets
-sudo agenix -e <name>.age -i /etc/ssh/ssh_host_ed25519_key
+sudo agenix -e <name>.age -i /var/lib/agenix/identity.txt
 ```
 
 Adding a secret:
@@ -150,12 +151,40 @@ Adding a secret:
 4. `git add` the `.age` file, or the flake will not see it.
 
 After changing who may read a secret, re-encrypt: `sudo agenix -r -i
-/etc/ssh/ssh_host_ed25519_key`, again on intelNuc.
+/var/lib/agenix/identity.txt`, again on intelNuc from `secrets/`.
 
 Several secrets are gated on the file existing (`builtins.pathExists`), so
 the config evaluates before the secret is made and the feature turns on when
 the file appears. The Mullvad keys, the restic set and the TISS URL work this
 way.
+
+### Giving a host its key
+
+A host makes its key on the first boot of this config, but reads no secret,
+the login password included, until that key is a recipient. Where the password
+matters on the first switch, make the key on the host beforehand. The config
+keeps a key it finds:
+
+```nu
+sudo mkdir -p /var/lib/agenix
+sudo nix shell github:NixOS/nixpkgs/nixos-unstable#rage --command rage-keygen --pq -o /var/lib/agenix/identity.txt
+sudo nix shell github:NixOS/nixpkgs/nixos-unstable#rage --command rage-keygen -y /var/lib/agenix/identity.txt
+```
+
+The last command prints the public half, `age1pq1...`. Then:
+
+1. Add that line to `secrets/pq-recipients.nix`.
+2. Name the host in `secrets/secrets.nix` for each secret it should read.
+3. Re-encrypt on intelNuc as above, commit the `.age` files and push.
+4. Switch the host.
+
+An ssh key will not do instead: age refuses to encrypt one file to
+post-quantum and classic recipients together.
+
+spectre gets `kronberger-password.age` and nothing else. It still runs this
+config, but holds no key to another host and no other secret. Until the steps
+above are done for it, do not switch it: it may come up without a login
+password.
 
 ## Adding a host
 

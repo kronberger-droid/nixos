@@ -47,6 +47,7 @@ Root login is off everywhere, and so is password authentication
 ```nu
 ssh intelNuc
 ssh P14E
+ssh spectre   # one way: it has no key to the others
 ```
 
 User `kronberger`, any workstation's everyday key
