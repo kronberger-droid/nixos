@@ -2,7 +2,7 @@
 # Consumers do `builtins.attrValues (import .../ssh-keys.nix)` so every
 # machine listed here can ssh into any host that imports this file.
 # Purpose-specific keys (the workstation host keys nix-daemon builds with,
-# see host-keys.nix, and the phone's Termux key) stay out of this set: on
+# see host-keys.nix, and the phone's, phone-key.nix) stay out of this set: on
 # the homeserver their use site is the `nix-remote` account, so they never
 # reach the NOPASSWD-sudo account this set unlocks there.
 {

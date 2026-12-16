@@ -57,7 +57,11 @@ in {
       lib.optional config.networking.networkmanager.enable "networkmanager"
       ++ ["wheel" "audio" "video" "dialout"];
     shell = pkgs.nushell;
-    openssh.authorizedKeys.keys = builtins.attrValues (import ../../shared/ssh-keys.nix);
+    # The phone as well. Its key has no passphrase, but sudo here still asks
+    # for the password, unlike on the homeserver.
+    openssh.authorizedKeys.keys =
+      builtins.attrValues (import ../../shared/ssh-keys.nix)
+      ++ [(import ../../shared/phone-key.nix)];
   };
 
   environment = {

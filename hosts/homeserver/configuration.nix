@@ -24,11 +24,8 @@
   # from= keeps them to the tailnet (v4 CGNAT range and v6 ULA) and the LAN,
   # where every one of those clients lives.
   storeOnly = command: key: ''restrict,from="100.64.0.0/10,fd7a:115c:a1e0::/48,${addrs.lanSubnet}",command="${config.nix.package.out}/bin/${command}" ${key}'';
-  # Nothing Phone (nix-on-droid). Generated on the phone 2026-10-23, lives
-  # in ~/.ssh/id_ed25519 there without a passphrase, since the phone's
-  # `builders` use it unattended. Store-only on nix-remote, a plain login
-  # on the `droid` account.
-  phoneKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0CUHZDE++aHyF/eKKYPTxABX1h6KxImbwMf+Qrlg0K kronberger-droid";
+  # Store-only on nix-remote, a plain login on the `droid` account.
+  phoneKey = import ../../modules/shared/phone-key.nix;
 
   # TISS calendar mirror, see the tiss-calendar unit below.
   hasTissUrl = builtins.pathExists "${inputs.self}/secrets/tiss-calendar-url.age";
