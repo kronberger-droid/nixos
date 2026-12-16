@@ -6,7 +6,6 @@
 # the homeserver their use site is the `nix-remote` account, so they never
 # reach the NOPASSWD-sudo account this set unlocks there.
 {
-  spectre = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFFXI1vd+dtthymv9vLy9QuoyGHuX5ZEkDXXSPfP6NVr spectre";
   # Rotated 2026-08-20 with the nuc rebuild; lives in ~/.ssh/id_ed25519 there.
   intelNuc = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDmsFcAcZ7ZjSwlbEb/ydY1da0dqHvnZGv2gPGAYx4xT kronberger@intelNuc";
   P14E = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICus06RcZpJOWFagOHWhnHmahmaMrZg24vry8aJzjNZ+ kronberger@P14E";

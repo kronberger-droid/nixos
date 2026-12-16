@@ -109,7 +109,7 @@ To see what is deployed: `ssh homeserver nixos-version --configuration-revision`
 
 The homeserver does this every night at 03:30
 (`modules/system/services/flake-autoupdate.nix`). It updates the lock, builds
-all four NixOS hosts, and opens a PR on `auto/flake-update` whose body lists
+all three NixOS hosts, and opens a PR on `auto/flake-update` whose body lists
 what moved, notable version bumps, the CVE delta and which pins can go.
 Because the build ran on the server, merging and then switching mostly
 downloads from its cache.

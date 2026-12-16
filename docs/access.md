@@ -46,7 +46,6 @@ Root login is off everywhere, and so is password authentication
 
 ```nu
 ssh intelNuc
-ssh spectre
 ssh P14E
 ```
 

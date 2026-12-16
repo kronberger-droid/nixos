@@ -23,7 +23,6 @@
       build =
         map (h: "nixosConfigurations.${h}.config.system.build.toplevel") [
           "intelNuc"
-          "spectre"
           "P14E"
           "homeserver"
         ]

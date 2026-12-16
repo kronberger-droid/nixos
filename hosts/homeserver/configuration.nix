@@ -299,7 +299,7 @@ in {
       # The workstations' host keys, for the buildMachines entry: their
       # nix-daemon connects as root with /etc/ssh/ssh_host_ed25519_key, over
       # ssh-ng, i.e. `nix-daemon --stdio` on this side.
-      ++ map (storeOnly "nix-daemon --stdio") [hostKeys.intelNuc hostKeys.spectre hostKeys.P14E]
+      ++ map (storeOnly "nix-daemon --stdio") [hostKeys.intelNuc hostKeys.P14E]
       # The phone is not in the shared key set: those keys reach the
       # root-capable accounts. Its `builders` use the legacy ssh:// store,
       # which runs `nix-store --serve --write` here.

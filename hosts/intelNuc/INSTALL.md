@@ -73,7 +73,7 @@ sudo cp ~/intelNuc-user-identity.tgz /mnt/root/                           # befo
 ## If the host key was lost
 
 - [ ] Put the new `/etc/ssh/ssh_host_ed25519_key.pub` into `secrets/secrets.nix`
-      and run `agenix -r` on spectre or P14E. They can open every workstation
+      and run `agenix -r` on P14E. It can open every workstation
       secret, but not the server-only ones (encrypted to homeserver + intelNuc
       only, see `secrets.nix`): those re-key as root on the homeserver with its
       host key (`agenix -r -i /etc/ssh/ssh_host_ed25519_key`)
