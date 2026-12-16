@@ -5,9 +5,9 @@
 let
   inherit (import ./pq-recipients.nix) intelNuc homeserver P14E;
   # spectre is off the list: seldom booted, it would be the weakest holder
-  # of every workstation secret. To bring it back, switch it, add its
-  # recipient and `agenix -r`, as for a new host. Until then it boots
-  # without its secrets, login password included.
+  # of every workstation secret. It is to get kronberger-password.age and
+  # nothing else, once its recipient exists (docs/workflow.md, Giving a host
+  # its key). Until then it boots without a login password.
   workstations = [intelNuc P14E];
   # The identity that edits and re-keys: intelNuc's PQ key, root only and in
   # a desktop that does not leave the house, unlike the laptops. Edit with

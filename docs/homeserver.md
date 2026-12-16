@@ -51,8 +51,10 @@ Scheduled jobs:
 | hourly | `tiss-calendar` | Mirrors the TISS timetable into radicale, one way |
 | 02:30 | `postgresqlBackup-immich` | Dumps the immich database |
 | 03:30 | `restic-backups-homeserver` | Ships the dump and the state directories off the box. Only exists once the three restic secrets do. |
-| 03:30 | `flake-autoupdate` | Updates the inputs of this flake and two others, builds every host, opens a PR per repo on branch `auto/flake-update` |
+| 03:30 | `flake-autoupdate` | Updates the inputs of this flake and two others, builds intelNuc, P14E and this box, opens a PR per repo on branch `auto/flake-update` |
+| Sunday 03:00 | `claude-context-consolidate` | Tidies the context repo and opens a PR there |
 | weekly | `docker-prune` | Removes containers and images unused for a week |
+| weekly | `nix-gc` | Deletes old generations and collects the store |
 
 ## Matrix and WhatsApp
 
@@ -103,7 +105,7 @@ Publishing a change:
 ```nu
 # in the website repo: commit and push, then in ~/Projects/nix/nixos
 nix flake update website
-deploy .#homeserver
+deploy .#homeserver --skip-checks
 ```
 
 ## Backups

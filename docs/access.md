@@ -12,7 +12,7 @@ service is.
 ```nu
 ssh homeserver                                  # interactive, lands in nu
 ssh homeserver systemctl status tuwunel         # one command, runs in bash
-ssh kronberger@192.168.2.54                     # from the LAN, without the tailnet
+ssh -i ~/.ssh/id_ed25519_admin kronberger@192.168.2.54    # from the LAN, without the tailnet
 ```
 
 `homeserver` resolves through MagicDNS. The login shell is bash on purpose, so
@@ -33,8 +33,8 @@ Accounts on the box (`hosts/homeserver/configuration.nix`):
 
 | Account | For | Who gets in | Power |
 |---------|-----|-------------|-------|
-| `kronberger` | Administration, deploy-rs | Workstation keys; intelNuc and P14E with their admin keys only | `wheel`, passwordless sudo |
-| `nix-remote` | Remote builds, `flake -r`, the phone's builder | Workstation keys, workstation host keys and the phone key, the last two store-only | Trusted Nix user, no sudo. Still root-equivalent through the daemon. |
+| `kronberger` | Administration, deploy-rs | The admin keys of intelNuc and P14E | `wheel`, passwordless sudo |
+| `nix-remote` | Remote builds, `flake -r`, the phone's builder | The same admin keys, plus the host keys of intelNuc and P14E and the phone key, those store-only | Trusted Nix user, no sudo. Still root-equivalent through the daemon. |
 | `droid` | The phone | The phone's key | May run `claude-sandbox-open`, `claude-sandbox-close` and `claude-sandbox-grant` through sudo, nothing else |
 | `wiesinger` | His container deployments | His two keys | `docker` group |
 | `claude` | Claude Code sandbox | Nobody over ssh. `ssh -t homeserver claude-sandbox` | No sudo, no password |
@@ -50,10 +50,12 @@ ssh P14E
 ssh spectre   # one way: it has no key to the others
 ```
 
-User `kronberger`, any workstation's everyday key
+User `kronberger`, with the everyday key of intelNuc or P14E
 (`modules/shared/ssh-keys.nix`), port 22 on `tailscale0` only. A new machine
 gets in everywhere once its public key is added to that file and the hosts
-are switched.
+are switched. Everywhere includes the homeserver's two root-capable accounts,
+until the machine has an admin key, so a key without a passphrase does not
+belong in that file.
 
 The phone has its own key and is deliberately not in that set. It reaches the
 homeserver's `droid` and `nix-remote` accounts, and `kronberger` on the
@@ -123,6 +125,9 @@ What the sandbox can touch:
 - Its own home, `/home/claude`. You can read it; it cannot read yours.
 - `~/Projects`, read-only.
 - The vault, read and write, mounted at the same path under its home.
+- The outbox, `~/outbox` there and `~/Public/claude-outbox` for you, for what
+  you read once. Synced between the hosts, and a file goes a day or two after
+  its last change.
 - GitHub through a fine-grained token scoped repo by repo. A push that fails
   with 403 on one of your repos means the token has not been granted that
   repo yet.

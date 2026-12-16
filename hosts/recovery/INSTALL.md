@@ -73,8 +73,10 @@ sudo dd if=(glob result-recovery/iso/*.iso | first) of=/dev/sdX bs=4M status=pro
 
        `--flake <dir>` installs from a checkout instead of the stick's
        `/nixos-config`, for a fix made after the stick was flashed. Without
-       `--identity` the host gets a new host key, and no secrets until that
-       key is in `secrets/secrets.nix` and they are re-keyed.
+       `--identity` the host makes new keys, and has no secrets and no login
+       password until its recipient is in `secrets/pq-recipients.nix` and
+       they are re-keyed. Make the keys first instead: A new identity,
+       below.
 
        If it fails, `/mnt` stays mounted to look around. `sudo umount -R /mnt`
        before the next try.
@@ -113,8 +115,9 @@ the script is the thing that is broken.
   }
   sudo chmod 1777 /tmp      # mkdir made it root-only, and nix evaluates as you
   ```
-- The host key into `/mnt/etc/ssh` (`/mnt/persist/etc/ssh` on a tmpfs root)
-  before the first boot, or agenix decrypts nothing.
+- The identity tarball into `/mnt` (`/mnt/persist` on a tmpfs root) before
+  the first boot: `sudo tar -C /mnt -xzf <host>-identity.tgz`. Without
+  `var/lib/agenix/identity.txt` from it, agenix decrypts nothing.
 - Install in three parts. `nixos-install --flake` fails on the workstation
   configs with "access to absolute path '/nix/store/...-source/.cargo' is
   forbidden in pure eval mode": it evaluates with the store rooted at `/mnt`,
@@ -132,10 +135,41 @@ the script is the thing that is broken.
 - Drop the scratch space, so it does not ship with the new system:
   `sudo umount /nix/var/nix/builds /tmp`, then remove the directory.
 
+## A new identity
+
+For a new host, or one whose old keys are gone. A host that makes its own on
+the first boot cannot decrypt its login password, and nobody can log in to
+fix that. So make the keys on intelNuc before the install:
+
+```nu
+let d = (mktemp -d)
+mkdir $"($d)/etc/ssh" $"($d)/var/lib/agenix"
+ssh-keygen -q -t ed25519 -N "" -C root@<host> -f $"($d)/etc/ssh/ssh_host_ed25519_key"
+rage-keygen --pq -o $"($d)/var/lib/agenix/identity.txt"
+open $"($d)/etc/ssh/ssh_host_ed25519_key.pub"
+tar --owner=0 --group=0 -C $d -czf <host>-identity.tgz etc/ssh var/lib/agenix
+rm -r $d
+```
+
+- [ ] The `age1pq1...` line `rage-keygen` printed goes into
+      `secrets/pq-recipients.nix`, the ssh key into
+      `modules/shared/host-keys.nix`. A new host also has to be named in
+      `secrets/secrets.nix`
+- [ ] Re-key on intelNuc, in `secrets/`:
+      `sudo agenix -r -i /var/lib/agenix/identity.txt`
+- [ ] Commit, push, and build the stick from that commit
+- [ ] Deploy the homeserver, which takes builds from the new host key
+- [ ] Install with `--identity <host>-identity.tgz`
+
+The host is a new device to Tailscale: log it in, and put its new address in
+`modules/shared/syncthing-devices.nix`.
+
 ## First boot
 
-- There is no Wi-Fi until someone logs in at the machine and connects:
-  NetworkManager profiles are not part of the config. Ethernet comes up on
+- Wi-Fi: on an iwd host (intelNuc, P14E) the saved networks come with the
+  identity tarball, from `/var/lib/iwd`; otherwise log in at the machine and
+  connect with `impala`, which the bar opens. With NetworkManager (spectre)
+  use `nmtui`, its profiles are not part of the config. Ethernet comes up on
   its own, and tailscale with it.
 - rbw: a host with `secrets/rbw-device-id-<host>.age` comes up as the
   device Bitwarden already knows, so `rbw login` and `rbw sync` are all it
@@ -148,8 +182,8 @@ the script is the thing that is broken.
   ```
   Then `git add` it and rebuild: the plain file is swapped for the link
   (home-manager keeps the old one as a backup).
-  The recipients are already in `secrets/secrets.nix` for the three
-  workstations; a new host needs its line there first.
+  The recipients are already in `secrets/secrets.nix` for intelNuc and P14E;
+  a new host needs its line there first.
 - If the `kronberger` login fails, check `systemctl status
   decrypt-user-password`: userborn creates the account from the hash it
   writes, and skips the account if it is missing.

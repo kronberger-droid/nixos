@@ -142,9 +142,9 @@ def main [
         fail $"($identity) has no etc/ssh/ssh_host_ed25519_key"
       }
     } else {
-      note "no --identity: this install gets a new host key. agenix encrypts to the"
-      note "old one, so the first boot has no secrets and no login password until"
-      note "the new key is in secrets/secrets.nix and the secrets are re-keyed."
+      note "no --identity: this install makes new keys. The secrets are encrypted to"
+      note "the old one, so the first boot has none of them and no login password."
+      note "hosts/recovery/INSTALL.md, A new identity, makes the keys beforehand."
       if not $yes {
         if (input "Type `new` to go on with a new identity: ") != "new" {
           fail "stopped before installing; the disk is formatted and mounted"

@@ -107,11 +107,19 @@ far). The bar's VPN module toggles them; by hand:
 
 | VPN | Start | Stop | Notes |
 |-----|-------|------|-------|
-| Mullvad (WireGuard) | `sudo systemctl start mullvad-wg` | `sudo systemctl stop mullvad-wg` | Comes up at login. One key per host, in agenix. |
+| Mullvad (WireGuard) | `sudo systemctl start mullvad-wg` | `sudo systemctl stop mullvad-wg` | Comes up at login. One key per host, in agenix. While it is up, every lookup outside the tailnet goes to Quad9 through the tunnel. |
 | TU Wien (OpenConnect) | `tuwien-vpn start` | `tuwien-vpn stop` | Password and TOTP come from agenix, no prompt. `tuwien-vpn status` for scripts. |
 | PIA (WireGuard) | `sudo systemctl start pia-vpn` | `sudo systemctl stop pia-vpn` | |
 
 The `systemctl` calls for these units need no password.
+
+Names fail but `ping 1.1.1.1` works while Mullvad is up: its resolvers are not
+answering, and no other server is asked. Point the tunnel at another one until
+it restarts, then fix `dns` in `modules/system/networking/mullvad.nix`:
+
+```nu
+sudo resolvectl dns mullvad0 1.1.1.1#cloudflare-dns.com
+```
 
 ## Wifi
 
@@ -120,8 +128,9 @@ The `systemctl` calls for these units need no password.
 fails with a certificate error in the journal and the chain file needs
 refreshing from cat.eduroam.org.
 
-P14E runs iwd without NetworkManager; `modules/system/networking/iwd.nix`
-describes the stages.
+intelNuc and P14E run iwd without NetworkManager; the bar opens `impala` to
+pick a network. spectre is still on NetworkManager.
+`modules/system/networking/iwd.nix` describes the stages.
 
 ## Router
 

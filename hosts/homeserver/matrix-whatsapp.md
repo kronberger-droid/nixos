@@ -40,20 +40,20 @@ config. Its namespaces follow `appservice.bot.username` and
   insecure, so the host does not evaluate. Built with `withGoolm = true`.
 - **Forced system libraries.** The cargo setup hook exports
   `AWS_LC_SYS_USE_SYSTEM=1` and `JEMALLOC_OVERRIDE`; tuwunel 1.9.4 fails
-  without `aws-lc` and an unprefixed jemalloc (backports-overlay.nix,
-  nixpkgs #585169).
+  without `aws-lc` and an unprefixed jemalloc (nixpkgs #585169). Fixed in the
+  locked nixpkgs since 2026-11-21, so the override is gone.
 - **agenix and switch order.** With userborn, agenix installs secrets from a
   unit, and switch-to-configuration starts units one job each in no fixed
   order. `after` alone let tuwunel start against the previous agenix
   generation (CREDENTIALS, ENOENT). Fixed with `wants` + `after` on
-  `agenix-chown.service`. radicale still has `after` only.
+  `agenix-chown.service`, on radicale as well.
 - **First account.** `admin_execute = ["users create-user kronberger"]`.
   tuwunel makes the first user admin and logs a generated password.
 - **Sandboxed keyring clients.** libsecret inside nixpak sees
   `/.flatpak-info` and always uses the Secret portal; `SECRET_BACKEND` is
   only read when that check fails. oo7-portal 0.6.0 cannot write the key
-  down libsecret's pipe, so it is backported to 0.7.1
-  (backports-overlay.nix, nixpkgs #584231).
+  down libsecret's pipe; 0.7.1 can (nixpkgs #584231). That backport is gone
+  too, for the same reason.
 
 ## Clients tried
 

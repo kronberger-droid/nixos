@@ -21,7 +21,7 @@ file that is not staged does not exist as far as the build is concerned.
 
 | Command | Checks |
 |---------|--------|
-| `nix flake check` | Everything: each host evaluates (`eval-<host>`), alejandra, `.nu` parsing, deploy-rs, and the VM tests in `tests/` |
+| `nix flake check` | Everything: each host evaluates (`eval-<host>`), alejandra, `.nu` parsing, deploy-rs, and the VM tests in `tests/` except `install-host`, which is only evaluated |
 | `nix build --no-link .#checks.x86_64-linux.eval-<host>` | One host evaluates |
 | `nix fmt -- .` | Fixes formatting. The `-- .` is required; a bare `nix fmt` reads stdin and dies. |
 | `flake dry` | What a switch would build, without building |
@@ -50,8 +50,10 @@ shows a package diff before activating.
 
 `flake -r` copies the staged tree and every locked input to the homeserver's
 `nix-remote` account, builds this host's system there, and leaves a GC root
-under that account so the build survives until it is pulled. Worth it on the
-laptops for anything that compiles; it needs the tailnet end to end.
+under that account so the build survives until it is pulled. Mostly redundant
+now, since a plain `flake` already offloads what it compiles to the
+homeserver. Both need the tailnet. spectre has no key there, so it builds
+everything itself and cannot use `-r`.
 
 ## Live config files
 
@@ -72,12 +74,15 @@ has the details.
 
 ## Deploying the homeserver
 
-From any workstation:
+From intelNuc or P14E, the machines with an admin key:
 
 ```nu
 cd ~/Projects/nix/nixos
-deploy .#homeserver
+deploy .#homeserver --skip-checks
 ```
+
+Without `--skip-checks`, deploy-rs runs the whole `nix flake check` first, VM
+tests included, and anything that fails in it stops the deploy.
 
 deploy-rs builds locally, uploads over ssh as `kronberger`, activates through
 sudo, and then waits up to 60 seconds for a confirmation over a fresh
@@ -93,8 +98,17 @@ Things that have caused a rollback for the wrong reason:
   MagicDNS, so the confirmation loses its channel. Deploy to
   `fd7a:115c:a1e0::35:2e61` instead by overriding the hostname:
   `deploy .#homeserver --hostname fd7a:115c:a1e0::35:2e61`.
+- A change that takes away the ssh key the deploy came in with. Giving a
+  machine an admin key does that, see [access.md](access.md#homeserver).
 
 To see what is deployed: `ssh homeserver nixos-version --configuration-revision`.
+
+## Deploying a workstation
+
+intelNuc and P14E are deploy-rs nodes too, for switching one from the other:
+`deploy .#intelNuc --skip-checks`. It asks for the sudo password there. The
+rollback is set up as on the homeserver, but has not been tried yet with the
+password prompt in between.
 
 ## Rolling back
 
@@ -109,10 +123,11 @@ To see what is deployed: `ssh homeserver nixos-version --configuration-revision`
 
 The homeserver does this every night at 03:30
 (`modules/system/services/flake-autoupdate.nix`). It updates the lock, builds
-all three NixOS hosts, and opens a PR on `auto/flake-update` whose body lists
-what moved, notable version bumps, the CVE delta and which pins can go.
+intelNuc, P14E and the homeserver, and opens a PR on `auto/flake-update` whose
+body lists what moved, notable version bumps, the CVE delta and which pins can go.
 Because the build ran on the server, merging and then switching mostly
-downloads from its cache.
+downloads from its cache. spectre is left out on purpose, so only its
+`eval-spectre` check says whether an update broke it.
 
 By hand:
 
@@ -186,6 +201,9 @@ config, but holds no key to another host and no other secret. Until the steps
 above are done for it, do not switch it: it may come up without a login
 password.
 
+intelNuc's key is the only one that can edit every secret. Keep a copy of it
+offline.
+
 ## Adding a host
 
 1. `hosts/<name>/configuration.nix` and `hardware-configuration.nix`.
@@ -195,7 +213,9 @@ password.
 3. Its ssh host key in `modules/shared/host-keys.nix`, its user key in
    `modules/shared/ssh-keys.nix`, its Syncthing ID in
    `modules/shared/syncthing-devices.nix`.
-4. Add it to the recipients in `secrets/secrets.nix` and re-key on intelNuc.
+4. Its secrets key, see [Giving a host its key](#giving-a-host-its-key).
+   Make it before the install, or the first boot has no login password:
+   `hosts/recovery/INSTALL.md`, A new identity.
 5. Install from the recovery stick, `hosts/recovery/INSTALL.md`.
 
 ## Where things live
