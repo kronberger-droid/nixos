@@ -505,23 +505,24 @@
     # from ~/.claude.json only, so it cannot live in settings.json.
     defaultToAgentsView = true;
 
-    mcpServers = lib.mapAttrs (_: server:
-      if server.type == "http"
-      then
-        {
-          type = "http";
-          url = server.url;
-        }
-        // lib.optionalAttrs (server.headers != {}) {headers = server.headers;}
-        // lib.optionalAttrs (server.headersHelper != null) {headersHelper = server.headersHelper;}
-      else
-        {
-          type = "stdio";
-          command = server.command;
-        }
-        // lib.optionalAttrs (server.args != []) {args = server.args;}
-        // lib.optionalAttrs (server.env != {}) {env = server.env;})
-    cfg.mcpServers;
+    mcpServers =
+      lib.mapAttrs (_: server:
+        if server.type == "http"
+        then
+          {
+            type = "http";
+            url = server.url;
+          }
+          // lib.optionalAttrs (server.headers != {}) {headers = server.headers;}
+          // lib.optionalAttrs (server.headersHelper != null) {headersHelper = server.headersHelper;}
+        else
+          {
+            type = "stdio";
+            command = server.command;
+          }
+          // lib.optionalAttrs (server.args != []) {args = server.args;}
+          // lib.optionalAttrs (server.env != {}) {env = server.env;})
+      cfg.mcpServers;
   };
   globalConfigJson = builtins.toJSON globalConfigToMerge;
   globalConfigFile = pkgs.writeText "claude-global-config-merge.json" globalConfigJson;
