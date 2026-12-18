@@ -6,12 +6,13 @@
 # mkHost) import this. Droid imports it cross-compiled; see
 # droidNushellOverlay in flake.nix.
 #
-# This is the nushell flake's own `overlays.default` with three arguments of
-# its crane expression (scripts/nix/crane.nix there) overridden. Crane
+# This is the nushell flake's own `overlays.naersk` with two arguments of its
+# naersk expression (scripts/nix/naersk.nix there) overridden. Naersk
 # compiles the third-party crates in a derivation of their own. A bump that
 # leaves Cargo.lock alone reuses it and recompiles only nushell's workspace
 # crates; one that touches the lock, which a week of upstream commits nearly
-# always does, still rebuilds it.
+# always does, still rebuilds it. Each plugin has such a derivation of its
+# own, so gstat does not wait for polars' dependencies.
 #
 # The expression runs no tests in the package, links libgit2 and sqlite from
 # the system as nixpkgs' cargo setup hook would force, and sets
@@ -19,31 +20,54 @@
 # as a login shell. The flake passes its own rev as NU_COMMIT_HASH, so
 # `version` names the commit.
 #
-# `craneLib`: nixpkgs' rustc instead of the flake's default, the toolchain of
+# `naersk`: nixpkgs' rustc instead of the flake's default, the toolchain of
 # nushell's rust-toolchain.toml downloaded through rust-overlay. There is no
 # nushell binary cache, so matching upstream's toolchain byte for byte buys
 # nothing, and nixpkgs' rustc clears rust-toolchain.toml with room to spare.
-# `bindgenHook` goes with it, since the flake passes the one of its toolchain.
+# `rustPlatform` goes with it, for the bindgen hook of that toolchain.
 #
-# `sharedPluginDeps = false`: by default the plugins share one dependency
-# build, which is right for building all five. Only gstat is installed here,
-# and with the shared build it would wait for polars' dependencies to compile.
+# `crossEnv` is for droid. Naersk has no cross support of its own: it takes
+# every tool it calls from the set it is given, thus `buildPackages` with only
+# the `stdenv` and the libraries of the target, and cargo has to be told the
+# target, its linker and the compiler for build scripts.
 #
-# The overlay puts the plugins into `nushellPlugins`, over nixpkgs' own, thus
+# The flake's overlay adds `nushellNaersk` only. It is put over nixpkgs'
+# `nushell` here, and its plugins over `nushellPlugins`, thus
 # `nushellPlugins.gstat` has the same source and version as the shell that
 # loads it: a plugin from nixpkgs is built for the release nixpkgs carries and
 # the protocol check turns it away. A package set without this overlay still
 # has nixpkgs' `nushellPlugins.gstat`, so what tells the two apart is
-# `nushellCrane`, which only this overlay adds. Droid's set takes nothing but
+# `nushellNaersk`, which only this overlay adds. Droid's set takes nothing but
 # `nushell` from it and thus has no plugin to pick up by mistake.
 inputs: final: prev: let
-  upstream = inputs.nushell.overlays.default final prev;
-in
-  upstream
-  // {
-    nushellCrane = upstream.nushellCrane.override {
-      craneLib = inputs.crane.mkLib final;
-      inherit (final.rustPlatform) bindgenHook;
-      sharedPluginDeps = false;
+  upstream = inputs.nushell.overlays.naersk final prev;
+  inherit (final) lib stdenv buildPackages;
+
+  naersk = buildPackages.callPackage inputs.nushell.inputs.naersk {
+    inherit stdenv;
+    inherit (buildPackages) cargo rustc;
+    # Where naersk finds openssl and pkg-config for openssl-sys. Spliced, so
+    # that pkg-config runs here and openssl is the target's.
+    pkgs = final.__splicedPackages;
+  };
+
+  crossEnv = let
+    target = stdenv.hostPlatform.rust;
+    buildCc = buildPackages.stdenv.cc;
+  in
+    lib.optionalAttrs (stdenv.buildPlatform != stdenv.hostPlatform) {
+      depsBuildBuild = [buildCc];
+      CARGO_BUILD_TARGET = target.rustcTarget;
+      "CARGO_TARGET_${target.cargoEnvVarTarget}_LINKER" = "${stdenv.cc.targetPrefix}cc";
+      HOST_CC = "${buildCc}/bin/cc";
+      HOST_CXX = "${buildCc}/bin/c++";
+      PKG_CONFIG_ALLOW_CROSS = 1;
     };
-  }
+in {
+  nushellNaersk = upstream.nushellNaersk.override {
+    naersk = naersk // {buildPackage = args: naersk.buildPackage (args // crossEnv);};
+    inherit (final) rustPlatform;
+  };
+  nushell = final.nushellNaersk;
+  nushellPlugins = prev.nushellPlugins // final.nushellNaersk.plugins;
+}

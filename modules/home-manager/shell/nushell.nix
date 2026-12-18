@@ -8,10 +8,10 @@
 }: let
   hasTerminal = options ? terminal;
   # Whether `nushellPlugins.gstat` is the nushell overlay's plugin, built from
-  # the same source as the shell. `nushellCrane` is what only that overlay
+  # the same source as the shell. `nushellNaersk` is what only that overlay
   # adds: a package set without it (droid) still has nixpkgs' gstat, which
   # the shell would turn away. It decides who draws the prompt.
-  hasGstat = pkgs ? nushellCrane;
+  hasGstat = pkgs ? nushellNaersk;
 
   # The vault lives in `vault.path` (apps/obsidian.nix), declared only for
   # users that import the apps tree; the server and droid users fall back to

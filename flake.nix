@@ -217,32 +217,19 @@
     # and keeps us off that lag. No `ref=`, so this tracks the default branch;
     # `nix flake update nushell` is the bump.
     #
-    # Consumed as a flake: its `overlays.default` builds nushell and the
-    # in-tree plugins with crane inside our own package set. nixpkgs, crane
-    # and rust-overlay follow ours, so it brings no second copy of any. See
+    # Consumed as a flake: its `overlays.naersk` builds nushell and the
+    # in-tree plugins with naersk inside our own package set. nixpkgs and
+    # rust-overlay follow ours, so it brings no second copy of either. See
     # modules/shared/nushell-overlay.nix for what this config overrides.
     #
-    # Temporarily on my fork's `main`: upstream main plus what is not merged
-    # there yet. Go back to `github:nushell/nushell` once that lands.
-    # - the root flake itself (nushell#19749). Upstream's flake is still the
-    #   one in scripts/nix, which has neither the crane build nor the overlay.
-    # - the `gstat` plugin keeping its repository open, `--exact-tag`, and no
-    #   hash check on every object read. prompt.nu calls `gstat --exact-tag`,
-    #   which upstream's plugin does not know, so the prompt module would
-    #   fail to parse there.
-    # - reedline from my `feat/frame-relative-writer` branch (reedline#1365).
-    # The frame painter that `daily` carried before is upstream and on by
-    # default since nushell#19721.
+    # Temporarily on my fork's `naersk` branch: upstream main plus the naersk
+    # build (nushell#19926). Go back to `github:nushell/nushell` once that
+    # lands.
     nushell = {
-      url = "github:kronberger-droid/nushell/main";
+      url = "github:kronberger-droid/nushell/naersk";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.crane.follows = "crane";
       inputs.rust-overlay.follows = "rust-overlay";
     };
-    # What the nushell flake builds with. Named here so that the nushell
-    # overlay can take its `mkLib` to build with nixpkgs' rustc. Has no
-    # inputs, so there is nothing to follow.
-    crane.url = "github:ipetkov/crane";
     # Personal site (CV / blog / publications / projects). Its flake builds the
     # Zola output into a store path; the homeserver's website.nix points nginx
     # at that path. Content lives in its own repo so writing a post is not a
@@ -474,7 +461,7 @@
     # built natively for aarch64. Nothing caches an aarch64 build of main, and
     # the native one ran under qemu on the homeserver for hours per bump; the
     # cross build takes the toolchain and libraries from cache.nixos.org and
-    # compiles only crane's deps and nushell, at native speed. The phone
+    # compiles only the crates and nushell, at native speed. The phone
     # cannot build at all, so it hands this x86_64 derivation to the
     # homeserver like everything else (builders in hosts/droid).
     droidNushellOverlay = _final: _prev: {

@@ -82,21 +82,6 @@
     },
     "crane": {
       "locked": {
-        "lastModified": 1797383977,
-        "narHash": "sha256-u1XjFo2JhkMnUTMTEdR1GiI5LOnFJf24fobt1D9U9OQ=",
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "d998cece3aa3e1b6bbb405f361af53b7e3682406",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ipetkov",
-        "repo": "crane",
-        "type": "github"
-      }
-    },
-    "crane_2": {
-      "locked": {
         "lastModified": 1793836618,
         "narHash": "sha256-TREenflwEjxOSq292FYwbc3kEm7TDRtXCZRNWEdjBmg=",
         "owner": "ipetkov",
@@ -394,7 +379,7 @@
     },
     "lanzaboote": {
       "inputs": {
-        "crane": "crane_2",
+        "crane": "crane",
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -430,6 +415,22 @@
       "original": {
         "owner": "mattpocock",
         "repo": "skills",
+        "type": "github"
+      }
+    },
+    "naersk": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795515138,
+        "narHash": "sha256-h24Pj3Beqf5DhxwLZ0Bvs60rPfcfH8gY2py2++m/uUs=",
+        "owner": "nix-community",
+        "repo": "naersk",
+        "rev": "16019d3366f609c2fe854f37c7adc62b35090ff2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "naersk",
         "type": "github"
       }
     },
@@ -777,9 +778,7 @@
     },
     "nushell": {
       "inputs": {
-        "crane": [
-          "crane"
-        ],
+        "naersk": "naersk",
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -788,16 +787,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796863002,
-        "narHash": "sha256-TZ1c9crO6p1v+5nWzKbVBxUCCuXlfFH31gQllsWBesg=",
+        "lastModified": 1797587597,
+        "narHash": "sha256-AajQBQn8L7wjd820J/c3hl/wZAXVHTLN9hhQvRJ24co=",
         "owner": "kronberger-droid",
         "repo": "nushell",
-        "rev": "d50338493bbfb83708f1b3c663763f33aae35097",
+        "rev": "904d00bc34fa3c6d4b65b749e4fda5666beb1c53",
         "type": "github"
       },
       "original": {
         "owner": "kronberger-droid",
-        "ref": "main",
+        "ref": "naersk",
         "repo": "nushell",
         "type": "github"
       }
@@ -911,7 +910,6 @@
         "base16": "base16",
         "claude-code": "claude-code",
         "claude-mathpane": "claude-mathpane",
-        "crane": "crane",
         "deploy-rs": "deploy-rs",
         "disko": "disko",
         "dropkitten": "dropkitten",
