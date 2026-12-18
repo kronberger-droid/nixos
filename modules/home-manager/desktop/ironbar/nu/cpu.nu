@@ -6,9 +6,20 @@
 # colour with. The load is the busy share of the jiffies counted since the
 # previous poll, whose counts are kept in the runtime directory. The first
 # poll of a session has none and reports the share since boot.
+#
+# The text and its colour show a running average, since a single 5 s window
+# jumps with every short burst. The tooltip has the last window as it was.
 
 const WARNING = 70
 const CRITICAL = 90
+
+# What the newest window counts for in the running average.
+const WEIGHT = 0.3
+
+# A poll sooner than this after the last one repeats it. The sample file is
+# shared, so with a bar on each monitor the later poll would otherwise
+# measure the few milliseconds since the earlier one.
+const MIN_GAP = 2sec
 
 # The aggregate line of /proc/stat: user nice system idle iowait irq softirq
 # steal. Waiting on I/O counts as idle.
@@ -17,21 +28,33 @@ def sample []: nothing -> record {
   {total: ($f | math sum), idle: (($f | get 3) + ($f | get 4))}
 }
 
-def main [] {
-  let file = ($env.XDG_RUNTIME_DIR? | default "/tmp" | path join "bar-cpu-sample.json")
-  let now = (sample)
-  let prev = (try { open $file } catch { {total: 0, idle: 0} })
-  $now | save --force $file
-
-  let total = $now.total - $prev.total
-  let pct = if $total <= 0 {
-    0
-  } else {
-    ($total - ($now.idle - $prev.idle)) * 100 / $total | math round | into int
-  }
+def report [load: float, average: float] {
+  let pct = ($average | math round | into int)
   print ({
     text: $"($pct)% \u{f2db}"
-    tooltip: $"CPU: ($pct)%"
+    tooltip: $"CPU right now: ($load | math round | into int)%"
     class: (if $pct >= $CRITICAL { "critical" } else if $pct >= $WARNING { "warning" } else { "" })
   } | to json --raw)
+}
+
+def main [] {
+  let file = ($env.XDG_RUNTIME_DIR? | default "/tmp" | path join "bar-cpu-sample.json")
+  let prev = (try { open $file } catch { {} })
+  let at = (date now | into int)
+
+  # Null without a previous average: no file, or one from before it was kept.
+  let average = $prev.average?
+  if $average != null and ($at - $prev.at) < ($MIN_GAP | into int) {
+    report ($prev.load | into float) ($average | into float)
+    return
+  }
+
+  let now = (sample)
+  let total = $now.total - ($prev.total? | default 0)
+  let idle = $now.idle - ($prev.idle? | default 0)
+  let load = if $total <= 0 { 0.0 } else { ($total - $idle) * 100 / $total | into float }
+  let average = if $average == null { $load } else { $WEIGHT * $load + (1 - $WEIGHT) * $average }
+
+  $now | merge {at: $at, load: $load, average: $average} | save --force $file
+  report $load $average
 }
