@@ -3,6 +3,7 @@
   # `claude` here is the launcher from system/security/agent-sandbox.nix.
   home.packages = with pkgs; [
     pi-coding-agent
+    opencode
     nodejs # needed for npx (MCP servers)
     inpdf # PDF search/extract MCP server (from overlay)
   ];
