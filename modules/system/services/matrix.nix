@@ -117,8 +117,7 @@ in {
     # deploy-rs rolled back. `wants` pulls agenix-chown (which requires
     # agenix-install-secrets) into tuwunel's own start transaction, so the
     # ordering holds whichever job goes first. Not `requires`: a later agenix
-    # restart should not take the server down with it. radicale in
-    # hosts/homeserver/configuration.nix has `after` only and the same race.
+    # restart should not take the server down with it.
     wants = ["agenix-chown.service"];
     after = ["agenix-chown.service"];
   };

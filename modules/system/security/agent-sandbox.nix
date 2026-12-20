@@ -1,65 +1,34 @@
 # Sandboxing for agent runtimes, in two layers.
 #
-# The packages half is unconditional: claude-science refuses to start without
-# bwrap on PATH, and its sandbox networking (like Claude Code's Bash sandbox on
-# Linux) bridges through socat. Workstations get this through
-# security/default.nix; the homeserver imports it directly.
-#
-# nixpkgs' bwrap is not setuid, so it relies on unprivileged user namespaces.
-# NixOS leaves those on, and hardening.nix does not touch them. Keep it that
-# way, or this package installs fine and then fails at runtime.
+# The packages are unconditional: claude-science refuses to start without bwrap
+# on PATH, and its sandbox networking bridges through socat. nixpkgs' bwrap is
+# not setuid, so unprivileged user namespaces have to stay enabled.
 #
 # The `enable` half is a dedicated unix account for Claude Code. Permission
-# rules in home-manager/apps/claude.nix decide what the agent tries, not what
-# it can do: a session running as the primary user can read ~/.ssh and talk
-# to the oo7 agent socket, which signs for it whether or not the key file is
-# hidden. Only a kernel boundary changes that, and a second uid is the
-# lightest one that still leaves nix, cargo and the full toolchain usable.
-# The built-in bubblewrap sandbox wraps Bash only; containers and microvms
-# are too heavy for daily builds.
+# rules (home-manager/apps/claude.nix) decide what the agent tries, not what it
+# can do: as the primary user it could read ~/.ssh and use the oo7 agent socket,
+# which signs for any process of that user. A second uid is the lightest kernel
+# boundary that leaves nix and cargo usable. Claude Code's built-in sandbox
+# wraps Bash only.
 #
-# What the account gets, and does not get:
-#   - its own home at 750, group `claude`, with the primary user in that
-#     group: Martin reads the agent's tree, the agent never reads his (the
-#     primary home stays closed to everyone but him).
-#   - read-only access to ~/Projects through ACLs
-#     (claude-sandbox-read-acl below); everything else in the primary home
-#     stays closed, and nothing in those trees is writable.
-#   - its own ssh key, generated on first boot, no passphrase and no agent.
-#     A key that cannot leave its own uid does not need an agent to guard
-#     it. Server-side that key gets `restrict,from=` in authorized_keys.
-#   - GitHub through a fine-grained token on Martin's account (agenix.nix,
-#     `claude-github-token`), scoped repo by repo on the GitHub side. The
-#     sandbox pushes over https, so its ssh key never touches GitHub.
-#   - the vault, bind-mounted at the same path relative to $HOME so the
-#     vault skill works unchanged, writable through default ACLs (see
-#     claude-sandbox-vault-acl below).
-#   - the outbox at ~/outbox, shared the same way: where it leaves what
-#     Martin reads once, so that none of it settles in the vault. Synced
-#     between the hosts and emptied by age (see outboxSrc below).
-#   - nix as an allowed user, not a trusted one: it may build, it may not
-#     add substituters or push unsigned paths.
-#   - nothing else of the primary user's or root's, except for a while and
-#     on approval: agent-sandbox-grants.nix, asked for from inside with
-#     `claude-sandbox-request`.
-#   - no password, no authorized_keys, no sudo. The only way in is
-#     `claude-sandbox` from the primary user's session, which is a
-#     `machinectl shell` behind a polkit rule scoped to exactly that pair.
+# What the account gets:
+#   - its own home at 750, which the primary user can read through the group
+#     `claude`. Never the other way round.
+#   - the primary user's ~/Projects, read-only (claude-sandbox-read-acl)
+#   - the vault and the outbox, writable (claude-sandbox-vault-acl)
+#   - its own ssh key. GitHub goes over https with a fine-grained token.
+#   - nix as an allowed user, not a trusted one, which would be root
+#   - anything else only for a while and on approval (agent-sandbox-grants.nix)
 #
-# The other direction is closed as well: the primary user has no Claude Code
-# of his own. `claude` in his profile is claude-enter.nu, which opens the
-# session in this account, and the real binary is installed for the sandbox
-# account alone (home-manager/users/claude.nix). Do not add claude-code-bin
-# to a host's systemPackages or to the primary user's home: either puts the
-# real one back on his PATH.
+# No password, no authorized_keys, no sudo. The ways in are `claude-sandbox`
+# from the primary user's session and, where enabled, a Remote Control window.
 #
-# Code comes back out the way a contributor's fork would. The agent's
-# checkouts mirror his ~/Projects under /home/claude/Projects (`claude`, i.e.
-# claude-enter.nu, maps one to the other, clones on demand and keeps a
-# `sandbox` remote in his repo pointed at the checkout). Martin fetches from
-# it with `git fetch-sandbox` (home-manager/shell/git.nix; deliberately no
-# global safe.directory), reviews, and pushes with his own key. The agent's only
-# way into the primary home is the read-only ACLs above.
+# The primary user has no Claude Code: `claude` there is claude-enter.nu, which
+# opens the session in this account. Do not add claude-code-bin to a host's
+# systemPackages or to the primary user's home, either puts the real one back.
+#
+# Code comes back by `git fetch-sandbox` (home-manager/shell/git.nix), so it is
+# reviewed before it lands in a tree the primary user works in.
 {
   config,
   lib,
@@ -71,45 +40,29 @@
   cfg = config.security.agentSandbox;
   user = "claude";
   home = "/home/${user}";
-  # The longest Remote Control window `claude-sandbox-open` grants.
   maxWindow = "12h";
 
-  # The primary user's vault, from the account definition rather than a
-  # rebuilt string, so it tracks any users.users.<name>.home override. The
-  # tail matches vault.path in home-manager/apps/obsidian.nix.
+  # Keep the tail equal to vault.path in home-manager/apps/obsidian.nix.
   vaultRel = "Documents/notes/general-vault";
   primaryHome = config.users.users.${username}.home;
   vaultSrc = "${primaryHome}/${vaultRel}";
-  # What the sandbox reads of the primary home: claude-sandbox-read-acl.
+  # Read-only for the sandbox. claude-sandbox-close-acl has its own list of
+  # exemptions, which a new tree needs too.
   sharedTrees = ["${primaryHome}/Projects"];
   vaultDst = "${home}/${vaultRel}";
 
-  # The outbox: PR and issue drafts, handoffs between sessions, anything
-  # with an end date. The vault used to take these for want of another place
-  # that both accounts reach and that outlives the job directory, and kept
-  # them for good. Inside ~/Public on the primary side, the place for what
-  # crosses the boundary between the two accounts, as a syncthing folder of
-  # its own (`claude-outbox` in both syncthing modules).
+  # For drafts and handoffs, which would otherwise settle in the vault. A
+  # syncthing folder of its own, `claude-outbox` in both syncthing modules.
   outboxSrc = "${primaryHome}/Public/claude-outbox";
   outboxDst = "${home}/outbox";
-  # How long a file stays after its last change, by mtime alone. Not atime:
-  # syncthing does not carry it, so a host that never opened a draft would
-  # delete one that was just read elsewhere, and the delete syncs. Not ctime
-  # either, which the ACL pass below resets on every boot. Runs with
-  # systemd-tmpfiles-clean, daily, on every host, so a file lives between
-  # one and two times this.
+  # Since the last change, by mtime alone. Not atime: syncthing does not carry
+  # it, so a host that never opened a file would delete one just read elsewhere,
+  # and the delete syncs. Not ctime: the ACL pass below resets it on every boot.
   outboxMaxAge = "1d";
 
-  # `machinectl shell claude@` rather than `sudo -u claude -i`: machined runs
-  # the shell through PAM as a real login, so logind hands the account its
-  # own XDG_RUNTIME_DIR and `systemd --user`. Under sudo there is no session,
-  # so anything socket-activated has nowhere to live. TERM is forwarded by
-  # hand; machinectl starts from a clean environment and the shell would
-  # otherwise come up as a dumb terminal.
-  #
-  # Quiet when handed a command: machinectl's "Connected to the local host"
-  # and "Connection terminated" lines belong around a shell somebody types
-  # into, not around the output of one program.
+  # Not `sudo -u`: machinectl makes a real login, so the account gets its own
+  # XDG_RUNTIME_DIR and `systemd --user`. It starts from a clean environment,
+  # hence TERM. --quiet keeps its own messages out of a command's output.
   launcher = pkgs.writeShellScriptBin "claude-sandbox" ''
     set -eu
     args=(--setenv=TERM="''${TERM:-xterm-256color}")
@@ -118,27 +71,15 @@
     exec ${pkgs.systemd}/bin/machinectl shell "''${args[@]}" ${user}@ ${session} "$@"
   '';
 
-  # What the launcher starts on the far side: the given command, or a login
-  # shell, on a pty of the account's own.
+  # Runs the given command, or a login shell, on a pty of the account's own. The
+  # one machined passes in stays root's, so opening /dev/stderr by path is
+  # refused, and home-manager's direnv hook does that on every prompt.
   #
-  # machined passes the shell its pty as file descriptors, and systemd only
-  # chowns a terminal it opened itself through StandardInput=tty
-  # (exec-invoke.c). The session's pty therefore stays root:tty 620. The
-  # inherited descriptors work, but opening /dev/stdin, /dev/stdout or
-  # /dev/stderr by path is refused, and home-manager's direnv hook does that
-  # on every prompt (`e> /dev/stderr`). `script` allocates a second pty as
-  # this user and relays bytes and window size, so nothing needs to know.
+  # `script -c` goes through $SHELL, which is nu here, so it gets bash for the
+  # one line that restores SHELL.
   #
-  # `script -c` runs its command through $SHELL, which here is nu; it gets
-  # bash for the one line that restores SHELL and execs the real argv.
-  #
-  # `script` runs as a child of this wrapper, never exec'd in its place.
-  # systemd forks its (sd-pam) helper as a child of the session's main
-  # process, and util-linux's `script` (2.42.4, ul_pty_wait_for_child)
-  # reaps with `waitpid(-1, WNOHANG)` in a loop that only ends on an
-  # error. With a child of its own that it never started still alive, that
-  # returns 0 forever: `script` spins after its command has exited and the
-  # caller's terminal never comes back.
+  # Never exec `script`: systemd's (sd-pam) helper would become its child, and
+  # util-linux's `script` (2.42.4) spins forever on a child it did not start.
   session = pkgs.writeShellScript "claude-sandbox-session" ''
     shell="''${SHELL:-/run/current-system/sw/bin/nu}"
     [ $# -gt 0 ] || set -- "$shell" -l
@@ -149,9 +90,8 @@
     exit $?
   '';
 
-  # `claude` for the primary user: a real executable rather than a shell
-  # alias, so keybinds, `sh -c` and scripts get the sandbox too. The script
-  # says where a session opens.
+  # An executable rather than a shell alias, so keybinds and scripts get the
+  # sandbox too.
   enter = pkgs.replaceVarsWith {
     name = "claude";
     src = ./claude-enter.nu;
@@ -168,11 +108,8 @@ in {
   options.security.agentSandbox = {
     enable = lib.mkEnableOption "a dedicated unix account for Claude Code";
 
-    # For a host nobody sits at, and only while asked for: see the
-    # claude-remote-control unit below.
     remoteControl.enable = lib.mkEnableOption "an on-demand `claude remote-control` server in the sandbox account, opened with `claude-sandbox-open`";
 
-    # See the claude-context-consolidate unit below.
     contextConsolidation.enable = lib.mkEnableOption "a weekly consolidation pass over the context repo, proposed as a pull request";
 
     egressRules = lib.mkOption {
@@ -208,43 +145,31 @@ in {
       };
       users.users.${username} = {
         extraGroups = [user];
-        # Not 700: see claude-sandbox-read-acl below, which this mode keeps
-        # working across switches.
+        # Not 700, see claude-sandbox-read-acl below.
         homeMode = "710";
         packages = [enter];
       };
 
-      # Temporary read access to what stays closed otherwise. The vault and
-      # this account's home are named as what it can already write. The
-      # panel is sieb's pinentry, the one rbw unlocks with; a host that
-      # sets `frontend = "queue"` never builds it.
+      # writablePaths names what the account can write without a grant.
       security.agentSandbox.grants = {
         enable = lib.mkDefault true;
         writablePaths = [home vaultSrc outboxSrc];
         pinentry = lib.mkDefault (lib.getExe inputs.sieb.packages.${pkgs.stdenv.hostPlatform.system}.pinentry);
       };
 
-      # nix-settings.nix limits the daemon to root and the primary user;
-      # without this line every `nix build` in the sandbox is refused.
+      # nix-settings.nix allows only root and the primary user.
       nix.settings.allowed-users = [user];
 
-      # The launcher forwards TERM, so the sandbox shell sees `xterm-rio`,
-      # and rio's terminfo lives in the primary user's home-manager profile
-      # where this account cannot read it. Install it system-wide. Not
-      # enableAllTerminfo: that builds every listed emulator just for its
-      # terminfo, so one broken package (urxvt under GCC 16) fails the
-      # whole system build.
+      # The launcher forwards TERM, and the primary user's terminfo is out of
+      # reach here. Not enableAllTerminfo: that builds every listed emulator, and
+      # one broken package fails the whole system build.
       environment.systemPackages = [launcher pkgs.rio.terminfo];
 
-      # machined checks host-shell with the target user in the action
-      # details (src/machine/machine-dbus.c), so the grant can name both
-      # ends: this user, opening a shell as the sandbox account, nobody
-      # else and nothing else. Any other target still gets polkit's admin
-      # prompt, same as before.
+      # Names both ends: only the primary user, only into this account. Any other
+      # target still gets polkit's admin prompt.
       #
-      # Enabled here, not left to the host: the workstations get polkit from
-      # core/users.nix, the homeserver had none, and without it the rule
-      # never runs and machined refuses the shell outright.
+      # Enabled here because the homeserver gets polkit from nowhere else, and
+      # without it machined refuses the shell.
       security.polkit.enable = true;
       security.polkit.extraConfig = ''
         polkit.addRule(function(action, subject) {
@@ -256,15 +181,9 @@ in {
         });
       '';
 
-      # The directories the bind mount and the agent's checkouts land in,
-      # the same way userborn makes the home itself. Not an activation
-      # script: under userborn (core/activation.nix) accounts are created by
-      # userborn.service, after every activation script has run, so a
-      # script here sees no `claude` user. Sequence at boot: the mount unit
-      # mkdirs its mountpoint chain as root, then systemd-tmpfiles-setup
-      # (after local-fs.target) hits these rules, and `d` adjusts owner and
-      # mode on a directory that already exists. Net effect is the same as
-      # creating them first.
+      # Not an activation script: under userborn (core/activation.nix) the
+      # account does not exist yet when those run. At boot the mount unit makes
+      # its mountpoint chain as root first, and `d` then fixes the owner.
       systemd.tmpfiles.settings."10-claude-sandbox" = let
         owned = {
           d = {
@@ -279,15 +198,9 @@ in {
         "${home}/Projects" = owned;
       };
 
-      # The source side needs the same treatment. For a bind mount systemd
-      # also mkdirs the source when it is missing, as root. On a fresh host,
-      # before syncthing or a restore has delivered the vault, that leaves
-      # ~/Documents, ~/Documents/notes and the vault root owned by root, and
-      # syncthing then cannot write anywhere in the documents folder. The
-      # vault itself kept working only through the ACL below. No mode: with
-      # one, tmpfiles would chmod the vault root on every activation and clip
-      # its ACL mask to r-x. Left unset, a missing directory is still created
-      # 0755 and an existing one only has its owner fixed.
+      # systemd also creates a missing bind mount source, as root, and syncthing
+      # then cannot write there. No mode: with one, tmpfiles would chmod the
+      # vault root on every activation and clip its ACL mask to r-x.
       systemd.tmpfiles.settings."10-claude-sandbox-source" = let
         primary = config.users.users.${username};
         owned = {
@@ -301,90 +214,60 @@ in {
         "${primary.home}/Documents/notes" = owned;
         "${primary.home}/Public" = owned;
         ${vaultSrc} = owned;
-        # Source of the read-only mount further down, made by root the same
-        # way on a home with no vault yet. home-manager links snippets into
-        # it and failed on the first boot of a fresh install.
+        # Source of the read-only mount below.
         "${vaultSrc}/.obsidian" = owned;
-        # The outbox, with its expiry. `M` so a directory left empty goes
-        # too, which is why syncthing's folder marker needs the `x`: without
-        # the marker syncthing stops the folder.
+        # `M` removes emptied directories too. The `x` spares syncthing's folder
+        # marker, without which syncthing stops the folder.
         ${outboxSrc}.d = owned.d // {age = "mM:${outboxMaxAge}";};
         "${outboxSrc}/.stfolder".x = {};
       };
 
-      # A bind mount resolves permissions on the vault's own inodes, never on
-      # /home/<primary> above it, so the home stays closed while the
-      # vault inside is reachable. nofail: on a host where syncthing has not
-      # delivered the vault yet the boot must not wait on it.
-      # slave, not the default: `/` is a shared mount, so a plain bind joins
-      # the source's peer group and every mount made under it propagates
-      # back. The read-only `.obsidian` below then landed on the primary
-      # user's own `.obsidian` too, which left Obsidian unable to save and
-      # failed the ACL strip with EROFS. A slave still receives mounts from
-      # the source but sends none back.
+      # A bind mount checks permissions on the vault's own inodes, so the home
+      # above it stays closed. nofail: the vault may not have synced yet.
+      # slave: by default the mounts made under it propagate back, and the
+      # read-only `.obsidian` below would cover the primary user's own.
       fileSystems.${vaultDst} = {
         device = vaultSrc;
         fsType = "none";
         options = ["bind" "slave" "nofail"];
       };
-      # `.obsidian` read-only in this view, on top of the ACL strip below.
-      # The ACLs alone leave a gap: the agent has write on the vault root,
-      # and renaming a directory within the same parent needs write on the
-      # parent only, so `mv .obsidian x; mkdir .obsidian` would hand it a
-      # fresh plugin directory (the root's default ACL) until the next strip.
-      # A mountpoint cannot be renamed (EBUSY) and this one is not writable.
-      # That holds in this mount namespace only: from a user namespace that
-      # binds the source path there is no mount over `.obsidian`. The source
-      # is out of reach, since ~/Documents is closed to this account
-      # (claude-sandbox-close-acl).
-      # The primary user reaches the vault through its own path, unaffected.
+      # Read-only on top of the ACL strip below, which leaves a gap: with write
+      # on the vault root the agent could rename `.obsidian` and make a new one
+      # with plugins of its own. A mountpoint cannot be renamed (EBUSY).
+      # That holds in this mount namespace only. From a user namespace the source
+      # path would do, but claude-sandbox-close-acl closes ~/Documents.
       fileSystems."${vaultDst}/.obsidian" = {
         device = "${vaultSrc}/.obsidian";
         fsType = "none";
         options = ["bind" "ro" "nofail"];
       };
-      # The outbox, on the same terms as the vault. No tmpfiles rule for the
-      # mountpoint: it would apply to the mounted directory and hand the
-      # primary user's folder to this account.
+      # No tmpfiles rule for this mountpoint: it would apply to the mounted
+      # directory and hand the primary user's folder to this account.
       fileSystems.${outboxDst} = {
         device = outboxSrc;
         fsType = "none";
         options = ["bind" "slave" "nofail"];
       };
 
-      # Write access through POSIX ACLs rather than a shared group and
-      # umask. A default ACL on every directory means a note created by
-      # either user, Obsidian, or syncthing's temp-and-rename gets the group
-      # entry on creation, umask notwithstanding. Recursive and run once per
-      # boot so files that arrived while the rule was absent catch up. Two
-      # things keep it honest: setfacl recomputes the mask, so the entry is
-      # effective and not merely present, and the syncthing folder carries
-      # ignorePerms (home-manager/apps/syncthing.nix), since a chmod 644 on
-      # a synced file would otherwise clip the mask back to read-only.
+      # Default ACLs rather than a shared group and umask, so that what either
+      # user, Obsidian or syncthing creates is writable for both, whatever the
+      # umask. The syncthing folders need ignorePerms
+      # (home-manager/apps/syncthing.nix): a chmod clips the ACL mask.
       #
-      # Except `.obsidian/`. Obsidian loads the plugins there as Martin, so
-      # write access to it is code execution as him, and syncthing would
-      # carry a tampered plugin to every device. Removing the entries there
-      # also drops the default ACL, so files created inside later stay
-      # closed. The vault root's own default still applies to a freshly made
-      # `.obsidian`, which the next run (every boot, every change to this
-      # unit) strips again; the read-only mount above keeps it from being
-      # swapped out in between.
-      # Mode bits still apply, so the agent keeps whatever read access the
-      # files give everyone.
+      # Except `.obsidian/`. Obsidian loads the plugins there as the primary
+      # user, so write access is code execution as that user, and syncthing would
+      # carry a tampered plugin to every device.
       systemd.services.claude-sandbox-vault-acl = {
         description = "Grant the Claude Code sandbox user write access to the vault and the outbox";
         wantedBy = ["multi-user.target"];
         unitConfig.ConditionPathIsDirectory = vaultSrc;
-        # On a switch that adds a directory, tmpfiles has to make it first.
+        # tmpfiles has to make a newly added directory first.
         after = ["systemd-tmpfiles-setup.service" "systemd-tmpfiles-resetup.service"];
-        # Stays active after the run, so a switch that changes the script
-        # restarts it instead of waiting for the next boot.
+        # RemainAfterExit, so a switch that changes the script reruns it.
         #
-        # Root walks a tree the agent can write, by path. Should an entry
-        # be swapped for a symlink mid-walk, the link must lead nowhere:
-        # nothing but the vault is writable or even present in this unit's
-        # view of /home, and the rest of the system is read-only.
+        # Root walks a tree the agent can write. Should an entry be swapped for a
+        # symlink mid-walk, it must lead nowhere: only the vault and the outbox
+        # exist in this unit's /home, and the rest is read-only.
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
@@ -406,34 +289,19 @@ in {
         '';
       };
 
-      # Read-only view of the primary user's project trees, so the agent
-      # sees what Martin sees without anything being copied over. Read only,
-      # on purpose: whatever the agent can write inside a tree he works in
-      # (.git/hooks, .envrc, build.rs, a flake) later runs as him. Writes
-      # stay in its own ~/Projects, fetched from like a contributor's fork.
+      # Read-only on purpose: whatever the agent can write inside a tree the
+      # primary user works in (.git/hooks, .envrc, build.rs, a flake) later runs
+      # as that user.
       #
-      # The one entry added to the primary home is traverse-only (--x) for
-      # this group, which lets a path through without listing the home. It
-      # does not close what lies beside the trees, though. A process in a
-      # group that an ACL names is judged by the group entries alone, and
-      # where an inode has none it falls through to the `other` bits, which
-      # umask 022 leaves at r-x. With only the traverse entry the agent read
-      # ~/Documents, ~/Downloads and the shell history. So every other entry
-      # directly in the home and in ~/.config carries `g:claude:---`
-      # (claude-sandbox-close-acl below): a named entry that matches and
-      # grants nothing ends the lookup there. One level is enough, since
-      # nothing below a directory is reachable without searching it.
+      # The home itself gets traverse only (--x). That does not close what lies
+      # beside the trees: where an inode has no entry for the group, the `other`
+      # bits decide, and umask 022 leaves those at r-x. claude-sandbox-close-acl
+      # below adds the entries that deny.
       #
-      # The default entries make files created later in the trees readable
-      # too. Hosts without one of these directories skip it.
-      #
-      # The home's mode is 710 for that entry's sake (homeMode above), and
-      # its owning group is pinned to nothing here, tree or no tree. On a
-      # directory with an ACL the mode's group bits are the mask, not the
-      # owning group's rights, and userborn's tmpfiles rule chmods the home
-      # to homeMode on every switch. At 700 that set the mask to --- and
-      # blanked this entry until the next boot. At 710 the mask it writes
-      # is --x, and `group::---` keeps `users` out all the same.
+      # homeMode has to stay 710. userborn chmods the home to it on every switch,
+      # and on a directory with an ACL the group bits are the mask, so 700 would
+      # blank the traverse entry until the next boot. `group::---` still keeps
+      # the owning group out.
       systemd.services.claude-sandbox-read-acl = {
         description = "Grant the Claude Code sandbox user read access to the project trees";
         wantedBy = ["multi-user.target"];
@@ -455,29 +323,23 @@ in {
         '';
       };
 
-      # The deny entries. Not default ACLs on the two directories: those
-      # replace the umask for everything created there, and are inherited
-      # all the way down. Instead a pass over the direct children, at boot
-      # and again whenever one of the two directories changes (the path unit
-      # below), so an entry made later is closed moments after it appears.
-      # A file replaced by rename is a new inode and is open for that long.
+      # The deny entries, on the direct children of the home and ~/.config.
+      # Nothing below a closed directory is reachable. Not default ACLs: those
+      # replace the umask for everything created there, all the way down. The path
+      # unit below reruns this on every change, so a new entry is open briefly.
       #
-      # Only entries still lacking the deny are touched. setfacl on a child
-      # is an attribute change in the watched directory, so rewriting all of
-      # them each time would trigger the path unit from its own service.
-      # Symlinks are left alone: setfacl would follow them, into the
-      # read-only store for everything home-manager links.
+      # Only entries still lacking the deny are touched, or setfacl would trigger
+      # the path unit from its own service. Symlinks are skipped: setfacl would
+      # follow them into the store.
       systemd.services.claude-sandbox-close-acl = {
         description = "Close the primary home to the Claude Code sandbox user outside the project trees";
         wantedBy = ["multi-user.target"];
         after = ["claude-sandbox-read-acl.service"];
-        # A restore or a large copy into the home fires the path unit a few
-        # times a second. At the default limit (5 starts in 10s) the service
-        # failed, took the path unit with it, and the home stayed open until
-        # somebody ran reset-failed. So no limit, and a pause after each
-        # pass instead: the path unit waits for the service to finish, thus
-        # at most one pass a second, and the pass itself is not delayed.
+        # No start limit, but a pause after each pass. A large copy into the home
+        # fires the path unit several times a second, and at the limit the
+        # service fails, takes the path unit with it and leaves the home open.
         unitConfig.StartLimitIntervalSec = 0;
+        # No RemainAfterExit: the path unit could not start it again.
         serviceConfig = {
           Type = "oneshot";
           ExecStartPost = "${pkgs.coreutils}/bin/sleep 1";
@@ -504,10 +366,8 @@ in {
         pathConfig.PathChanged = [primaryHome "${primaryHome}/.config"];
       };
 
-      # One ed25519 key per host, made where it will live. No passphrase: the
-      # threat this account exists for is a session reading somebody else's
-      # key, and this one is readable by its owner alone. The public half is
-      # what goes into authorized_keys on the servers, with `restrict,from=`.
+      # No passphrase: only this account can read the key. Servers list it in
+      # authorized_keys with `restrict,from=`.
       systemd.services.claude-sandbox-ssh-key = {
         description = "Generate the Claude Code sandbox user's SSH key";
         wantedBy = ["multi-user.target"];
@@ -526,12 +386,10 @@ in {
       };
     })
 
-    # The egress chain. Own chain, flushed on reload, with the OUTPUT jumps
-    # added once, since nixos-fw never flushes OUTPUT and a plain -A there
-    # would stack. Per family, as ip46tables only returns the v6 half's
-    # status. nixbld as well as this account: the agent is an allowed nix
-    # user, and a fixed-output build it asks for runs as nixbld* with the
-    # host's network, around a uid match.
+    # A chain of its own, with the OUTPUT jumps added only when missing, since
+    # nixos-fw never flushes OUTPUT. Checked per family, as ip46tables only
+    # returns the v6 half's status. nixbld as well: a fixed-output build the
+    # agent asks for runs as nixbld* with the host's network.
     (lib.mkIf (cfg.enable && cfg.egressRules != "") {
       networking.firewall.extraCommands = ''
         ip46tables -N claude-sandbox-out 2>/dev/null || true
@@ -549,39 +407,25 @@ in {
       '';
     })
 
-    # Remote Control as a window rather than a fixture. Sessions started from
-    # claude.ai/code or the mobile app spawn as this account, with no ssh in
-    # between, so while the server runs anyone holding the claude.ai login
-    # has a shell here. It runs only between `claude-sandbox-open` and its
-    # timer (or `claude-sandbox-close`); nothing starts it at boot, so a
-    # reboot closes it too.
+    # Remote Control as a window, not a service started at boot. Its sessions
+    # spawn as this account with no ssh in between, so while the server runs
+    # anyone holding the claude.ai login has a shell here.
     #
-    # A system unit with User=, not a user unit: LoadCredential in a user
-    # unit is read by the user manager, i.e. as this account, so the secret
-    # would have to be readable by it at all times. Here systemd reads it as
-    # root, and the copy in the RuntimeDirectory is where interactive shells
-    # (extra_env.nu) and the spawned sessions find it. systemd removes that
-    # directory when the unit stops, so the token is gone with the window.
-    # Stopping the unit also ends every session in its cgroup. A sandbox
-    # shell opened over ssh during the window lives outside it and keeps the
-    # GH_TOKEN it read at login until it exits.
+    # A system unit with User=, not a user unit: there LoadCredential is read as
+    # this account, which would need access to the secret at all times. The copy
+    # in the RuntimeDirectory, where shells (extra_env.nu) and spawned sessions
+    # find it, goes away when the unit stops. A sandbox shell opened over ssh
+    # during the window keeps its GH_TOKEN until it exits.
     (lib.mkIf (cfg.enable && cfg.remoteControl.enable) {
       systemd.services.claude-remote-control = {
         description = "Claude Code Remote Control server (on demand)";
-        # agenix-chown too, for the race described at tuwunel in
-        # modules/system/services/matrix.nix: a switch that adds a secret
-        # restarts this unit (when a window is open) alongside agenix, and
-        # without `wants` it can start against the previous generation, fail
-        # at CREDENTIALS and roll the deploy back. Hit on homeserver when the
-        # nushell-token was added.
+        # agenix-chown: see tuwunel in modules/system/services/matrix.nix.
         after = ["network-online.target" "agenix-chown.service"];
         wants = ["network-online.target" "agenix-chown.service"];
-        # Retry for as long as the window lasts: before the account's first
-        # claude.ai login (`claude-sandbox`, then `claude`) it just exits.
+        # Retry as long as the window lasts: before the account's first claude.ai
+        # login it just exits.
         startLimitIntervalSec = 0;
-        # The spawned sessions need the tools a login shell has: this
-        # account's profile, then the system's. Forced, since the unit's
-        # default PATH is NixOS's short service path.
+        # The PATH of a login shell, for the spawned sessions.
         environment.PATH = lib.mkForce "/etc/profiles/per-user/${user}/bin:/run/wrappers/bin:/run/current-system/sw/bin";
         serviceConfig = {
           User = user;
@@ -589,8 +433,8 @@ in {
           WorkingDirectory = "${home}/Projects";
           LoadCredential =
             lib.optional (config.age.secrets ? claude-github-token) "github-token:${config.age.secrets.claude-github-token.path}"
-            # Only homeserver defines it: the nushell-org token for the issue
-            # sweep, read as a file by its posting scripts, never exported.
+            # Read as a file by the issue sweep's posting scripts, never
+            # exported.
             ++ lib.optional (config.age.secrets ? claude-nushell-token) "nushell-token:${config.age.secrets.claude-nushell-token.path}";
           RuntimeDirectory = "claude-sandbox";
           RuntimeDirectoryMode = "0700";
@@ -605,8 +449,6 @@ in {
             fi
             exec ${lib.getExe' pkgs.claude-code-bin "claude"} remote-control
           '');
-          # Backing off: before that first login a long window would
-          # otherwise relaunch it every 30s for hours.
           Restart = "always";
           RestartSec = 30;
           RestartSteps = 5;
@@ -660,14 +502,11 @@ in {
       ];
     })
 
-    # A weekly pass that merges, tightens and flags in the context repo
-    # (skills/wrap.md), run unattended, so the GitHub token is split from
-    # the agent: Claude gets file tools in the checkout and no token, and
-    # this script alone pulls, commits, pushes a branch and opens the pull
-    # request after it exits. Nothing reaches `main` without Martin merging
-    # it. A consolidation PR still open skips the week, so they never
-    # stack. The token is the same one the remote-control window loads, by
-    # LoadCredential for the same reason given there.
+    # A weekly pass over the context repo, unattended. Claude gets file tools and
+    # no GH_TOKEN, and this script alone pushes a branch and opens the pull request
+    # after it exits. Nothing reaches `main` without a merge by hand. The token is
+    # not out of reach, though: the agent runs as the same uid and can read the
+    # file in CREDENTIALS_DIRECTORY. flake-autoupdate.nix uses two uids for that.
     (lib.mkIf (cfg.enable && cfg.contextConsolidation.enable) {
       systemd.services.claude-context-consolidate = {
         description = "Weekly consolidation of the context repo";
@@ -723,8 +562,8 @@ in {
                 --allowedTools Read Edit Write Glob Grep \
                 --disallowedTools Bash \
                 --settings ${pkgs.writeText "claude-context-consolidate-settings.json" (builtins.toJSON {
-                # The output style is for a reader in a terminal; it leaked
-                # its asides into the summary in a trial run.
+                # Made for a reader in a terminal, it leaks asides into the
+                # summary.
                 enabledPlugins."explanatory-output-style@claude-plugins-official" = false;
               })} \
                 < "$prompt"
@@ -756,7 +595,6 @@ in {
         wantedBy = ["timers.target"];
         timerConfig = {
           OnCalendar = "Sun 03:00";
-          # The box may be down at three; run on the next boot instead.
           Persistent = true;
           RandomizedDelaySec = "30min";
         };
