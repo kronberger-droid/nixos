@@ -157,11 +157,11 @@ in {
       ];
     };
 
-    # The remotes ship security fixes on their own schedule, so pull them weekly
-    # rather than only when the config changes.
+    # The remotes ship security fixes on their own schedule, so pull them daily
+    # rather than only when the config changes. Most runs find nothing new.
     update.auto = {
       enable = true;
-      onCalendar = "weekly";
+      onCalendar = "daily";
     };
   };
 }
