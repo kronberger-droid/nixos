@@ -2,11 +2,13 @@
 # read and search the Zotero library. Not in nixpkgs, and two of its
 # dependencies fall short there, so this file carries all three:
 #
-# - pyzotero: nixpkgs ships 1.13.0, upstream needs >=1.14.0 for the local-API
-#   write path (authorize_local, the server_id/local_api_key constructor args).
-#   1.14.0 is the last release on httpx; 1.15 moved to httpx2 and wants a
-#   newer one (>=2.12) than nixpkgs has (2.9), so it stays at 1.14.0 until
-#   nixpkgs catches up. zotero-mcp handles either HTTP library.
+# - pyzotero: the nixpkgs-mcp rev this is built from ships 1.13.0, upstream
+#   needs >=1.14.0 for the local-API write path (authorize_local, the
+#   server_id/local_api_key constructor args). 1.14.0 is the last release on
+#   httpx and all zotero-mcp asks for, so it stays there. 1.15 moved to
+#   httpx2 >=2.12, which that rev has (2.13.1), so a bump would build if one
+#   is ever wanted; zotero-mcp handles either HTTP library. The override goes
+#   together with the nixpkgs-mcp pin: unstable is at 1.18.0.
 # - pdf-inspector: a Rust extension with no sdist build story outside maturin,
 #   which nixpkgs does not carry as a Python build-system. Upstream publishes
 #   abi3 manylinux wheels, so the wheel is installed as-is and patchelf'd.
