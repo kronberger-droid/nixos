@@ -465,14 +465,11 @@
     # cannot build at all, so it hands this x86_64 derivation to the
     # homeserver like everything else (builders in hosts/droid).
     droidNushellOverlay = _final: _prev: {
-      inherit
-        (import nixpkgs {
-          localSystem = x86System;
-          crossSystem = armSystem;
-          overlays = [(import ./modules/shared/nushell-overlay.nix inputs)];
-        })
-        nushell
-        ;
+      inherit (import nixpkgs {
+        localSystem = x86System;
+        crossSystem = armSystem;
+        overlays = [(import ./modules/shared/nushell-overlay.nix inputs)];
+      }) nushell;
     };
   in {
     nixosConfigurations = {
