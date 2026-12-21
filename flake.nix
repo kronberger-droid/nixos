@@ -361,10 +361,14 @@
                     # rio from upstream main, tests skipped — same policy as the
                     # nushell overlay. Upstream keeps adding tests that assume a
                     # real host and each one breaks the sandboxed checkPhase for
-                    # a new reason: first the pty SIGHUP (#1855, fixed), now the
-                    # URL tests spawning /bin/sleep, which the sandbox doesn't
-                    # have. Upstream CI already gates main, so running the suite
-                    # here only ever reproduces sandbox incompatibilities.
+                    # a new reason: first the pty SIGHUP (#1855, fixed), then the
+                    # URL tests spawning /bin/sleep (passing again). At 1653514
+                    # (2026-12-19) four fail: three working-directory tests that
+                    # expand `~` to a home the sandbox doesn't have, and librio's
+                    # dump_captures_written_text, which gets the sandbox shell's
+                    # banner mixed into its dump. Upstream CI already gates main,
+                    # so running the suite here only ever reproduces sandbox
+                    # incompatibilities.
                     #
                     # The override changes the drv hash, so rioterm.cachix.org
                     # can never hit again and every bump is a full local build
