@@ -18,7 +18,7 @@
   pkg-config,
   gettext,
   # configure hard-requires a Python 3 interpreter for the build-aux scripts,
-  # even though pygwy itself is disabled in 3.11.
+  # even though pygwy itself is still disabled as of 3.12.
   python3,
   wrapGAppsHook3,
   glib,
@@ -42,11 +42,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "gwyddion3";
-  version = "3.11";
+  version = "3.12";
 
   src = fetchurl {
     url = "mirror://sourceforge/gwyddion/gwyddion-${finalAttrs.version}.tar.xz";
-    hash = "sha256-sMStgpudEBUA91tH5Pq1yAVTOKYCw7ofPZj3Lmzhtgo=";
+    hash = "sha256-1EWh9LcLO3xe5OnNHT0VPhWhNZIzk3YC/b9HGFx0xYg=";
   };
 
   nativeBuildInputs = [
@@ -75,25 +75,19 @@ stdenv.mkDerivation (finalAttrs: {
     json-glib
   ];
 
-  # Upstream bug in 3.11: the 27 sources in modules/synth include "preview.h",
-  # which lives one level up in modules/, but modules/synth/Makefile.am only
-  # passes -I$(top_srcdir). Neither that nor gcc's "search the including file's
-  # own directory" rule reaches modules/preview.h, so the whole synth directory
-  # fails to compile. Patch the generated Makefile.in since we don't re-run
-  # automake. Drop this once upstream fixes the include path.
-  #
-  # The second hunk fixes the one thing that is *not* namespaced: both 2.x and
+  # Fixes the one thing that is *not* namespaced: both 2.x and
   # 3.x derive their gettext domain from PACKAGE (= "gwyddion"), so both install
   # share/locale/*/LC_MESSAGES/gwyddion.mo and buildEnv refuses to merge them
   # into home.packages. Renaming the domain to "gwyddion3" moves the installed
   # catalogues and the bindtextdomain() call together, so both packages keep
   # their translations. The two substitutions must stay in sync — changing only
   # one silently leaves 3.x untranslated.
+  #
+  # The shipped template moves with the domain. Without it make regenerates
+  # gwyddion3.pot from POTFILES.in, which in 3.12 still lists the pygwy
+  # sources the tarball no longer carries.
   postPatch = ''
-    substituteInPlace modules/synth/Makefile.in \
-      --replace-fail \
-        'AM_CPPFLAGS = -I$(top_srcdir) -DG_LOG_DOMAIN' \
-        'AM_CPPFLAGS = -I$(top_srcdir) -I$(top_srcdir)/modules -DG_LOG_DOMAIN'
+    mv po/gwyddion.pot po/gwyddion3.pot
 
     substituteInPlace configure \
       --replace-fail 'GETTEXT_PACKAGE=$PACKAGE_TARNAME' 'GETTEXT_PACKAGE=gwyddion3'
@@ -104,7 +98,7 @@ stdenv.mkDerivation (finalAttrs: {
   configureFlags = [
     # devel-docs needs gtk-doc 1.32 and only produces API HTML we don't ship.
     "--disable-gtk-doc"
-    # pygwy is commented out of configure.ac in 3.11, so introspection has no
+    # pygwy is commented out of configure.ac as of 3.12, so introspection has no
     # consumer here — skip it rather than drag in gobject-introspection.
     "--enable-introspection=no"
   ];
