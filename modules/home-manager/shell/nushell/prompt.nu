@@ -45,7 +45,7 @@ const NETWORK_FS = [nfs nfs4 cifs smb3 9p ceph afs fuse.sshfs fuse.rclone fuse.d
 # Whether the directory is on one of them: the type of the longest mount point
 # that leads to it. Read from the kernel's mount table, so asking never
 # touches the mount itself. Without that table (no procfs) the answer is no.
-def on-network-fs []: nothing -> bool {
+export def on-network-fs []: nothing -> bool {
     let dir = $env.PWD
     let type = (try {
         open --raw /proc/mounts | lines | parse "{dev} {mount} {type} {rest}"

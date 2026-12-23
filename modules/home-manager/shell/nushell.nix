@@ -207,6 +207,27 @@ in {
           # The right side needs no line: `transient.right` defaults to empty.
           $env.config.prompt.transient.left = {|| prompt transient }
         ''))
+
+      # direnv searches every parent for an `.envrc` before each prompt, 90ms
+      # on the sshfs mount where it sat idle. Its hook is home-manager's, so
+      # it is wrapped instead of copied, and found by its source since the
+      # list has no names. Skipped means left alone: an environment loaded
+      # before the `cd` onto the mount stays loaded until the shell leaves it.
+      #
+      # After mkAfter (1500), which is where the direnv module appends its
+      # hook. Without one (droid) nothing matches.
+      (lib.mkOrder 2000 ''
+
+        $env.config.hooks.pre_prompt = (
+            $env.config.hooks.pre_prompt? | default [] | each {|hook|
+                # A hook may also be a string or a record, which have no source.
+                if ($hook | describe) == "closure" and (view source $hook | str contains "direnv export json") {
+                    # --env: what the hook loads and hides has to reach the shell.
+                    {|| if not (prompt on-network-fs) { do --env $hook } }
+                } else { $hook }
+            }
+        )
+      '')
     ];
 
     shellAliases =
