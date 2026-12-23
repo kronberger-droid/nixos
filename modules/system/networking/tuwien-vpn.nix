@@ -58,7 +58,21 @@ in {
         exit $status
       '';
 
+      # Exit status of a refused login, which the unit does not restart on.
+      loginFailed = 77;
+
       connectScript = pkgs.writeShellScript "tuwien-vpn-connect" ''
+        # A TOTP code is good for one login. A second start inside the same
+        # 30 s step would send the code the first one spent and be refused,
+        # so it waits for the next step instead.
+        step_file=$RUNTIME_DIRECTORY/last-totp-step
+        step=$(( $(date +%s) / 30 ))
+        if [ "$(cat "$step_file" 2>/dev/null)" = "$step" ]; then
+          sleep $(( 30 - $(date +%s) % 30 ))
+          step=$(( $(date +%s) / 30 ))
+        fi
+        echo "$step" > "$step_file"
+
         PASSWORD=$(cat "${cfg.passwordFile}")
         # `@file`, not "$(cat file)": the seed on a command line is in
         # /proc/<pid>/cmdline for every local uid to read.
@@ -73,6 +87,16 @@ in {
             --reconnect-timeout 30 \
             --script ${vpncScript} \
             ${cfg.server}
+        status=$?
+
+        # openconnect exits 1 for a refused login and for a lost connection
+        # alike; only its output tells them apart. Not reached on a stop,
+        # since the TERM that ends openconnect ends this shell too.
+        journalctl --sync
+        if journalctl --quiet _SYSTEMD_INVOCATION_ID="$INVOCATION_ID" | grep -q "Login failed"; then
+          exit ${toString loginFailed}
+        fi
+        exit $status
       '';
     in {
       description = "TU Wien OpenConnect VPN";
@@ -82,8 +106,18 @@ in {
       serviceConfig = {
         Type = "simple";
         ExecStart = connectScript;
+        # A lost connection is retried, more slowly each time. A refused
+        # login is not: repeating it every few seconds only spends TOTP
+        # codes and gets the account locked.
         Restart = "on-failure";
-        RestartSec = "5s";
+        RestartPreventExitStatus = loginFailed;
+        RestartSec = "10s";
+        RestartSteps = 4;
+        RestartMaxDelaySec = "5min";
+
+        # Holds the TOTP step of the last login across stops and starts.
+        RuntimeDirectory = "openconnect-tuwien";
+        RuntimeDirectoryPreserve = "yes";
 
         # Security hardening
         PrivateTmp = true;

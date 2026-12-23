@@ -108,7 +108,7 @@ far). The bar's VPN module toggles them; by hand:
 | VPN | Start | Stop | Notes |
 |-----|-------|------|-------|
 | Mullvad (WireGuard) | `sudo systemctl start mullvad-wg` | `sudo systemctl stop mullvad-wg` | Comes up at login. One key per host, in agenix. While it is up, every lookup outside the tailnet goes to Quad9 through the tunnel. |
-| TU Wien (OpenConnect) | `tuwien-vpn start` | `tuwien-vpn stop` | Password and TOTP come from agenix, no prompt. `tuwien-vpn status` for scripts. |
+| TU Wien (OpenConnect) | `tuwien-vpn start` | `tuwien-vpn stop` | Password and TOTP come from agenix, no prompt. `tuwien-vpn status` for scripts. A start right after another one waits up to 30 s for a fresh TOTP code. A refused login leaves the unit failed instead of retrying. |
 | PIA (WireGuard) | `sudo systemctl start pia-vpn` | `sudo systemctl stop pia-vpn` | |
 
 The `systemctl` calls for these units need no password.
