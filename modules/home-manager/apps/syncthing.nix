@@ -18,6 +18,8 @@
     lib.filterAttrs (name: _: name != host) devices;
 
   allPeerDevices = otherDevices // mobileDevices;
+
+  dusklightHosts = ["intelNuc" "P14E"];
 in
   lib.mkIf enabled {
     services.syncthing = {
@@ -82,6 +84,25 @@ in
             path = "~/Public/claude-outbox";
             devices = builtins.attrNames otherDevices;
             ignorePerms = true;
+          };
+
+          # Dusklight's memory card, between the hosts that import
+          # system/desktop/dusklight.nix. Only the card: config.json beside it
+          # holds per-machine graphics and input settings. Never run the game
+          # on two hosts at once. Versions are only kept where a change
+          # arrives from the other host, not where the game overwrites a save.
+          "dusklight-saves" = lib.mkIf (builtins.elem host dusklightHosts) {
+            path = "~/.local/share/TwilitRealm/Dusklight/EUR";
+            devices = lib.remove host dusklightHosts;
+            # Each save goes to a temp file that is then renamed over the card.
+            ignorePatterns = ["*.tmp-*"];
+            versioning = {
+              type = "staggered";
+              params = {
+                cleanInterval = "3600";
+                maxAge = "2592000"; # 30 days
+              };
+            };
           };
         };
 

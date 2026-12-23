@@ -10,6 +10,7 @@ _: {
     ../../modules/system/hardware/scx-schedulers.nix
     ../../modules/profiles/vpn-workstation.nix
     ../../modules/system/hardware/droidcam.nix
+    ../../modules/system/desktop/dusklight.nix
     ../../modules/system/boot/disk-layout.nix
     ../../modules/system/boot/ephemeral-root.nix
   ];

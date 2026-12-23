@@ -1,5 +1,4 @@
 {
-  lib,
   pkgs,
   username,
   ...
@@ -10,6 +9,7 @@
     ../../modules/system/hardware/scx-schedulers.nix
     ../../modules/profiles/vpn-workstation.nix
     ../../modules/system/hardware/droidcam.nix
+    ../../modules/system/desktop/dusklight.nix
     ../../modules/system/boot/disk-layout.nix
     ../../modules/system/boot/secureboot-tpm.nix
   ];
@@ -73,35 +73,6 @@
 
   # What Mullvad assigned to this host's key (secrets/mullvad-wg-key-intelNuc.age).
   services.mullvad-wg.addresses = ["10.65.114.54/32" "fc00:bbbb:bbbb:bb01::2:7235/128"];
-
-  # Twilight Princess PC port; needs a dump of the disc to play. Keyboard
-  # input is off until it is picked as port 1's device in the controller
-  # settings: aurora starts every port with no device bound.
-  # Upstream's AppImage since nixpkgs is still on 2.0.3, which crashes on
-  # entering Malo Mart. Once `pkgs.dusklight` is 2.0.4 or later, go back to it.
-  # The launcher entry goes through gamemoderun, so the gamemode settings
-  # above apply; `dusklight` from a shell still starts it bare.
-  environment.systemPackages = [
-    (let
-      pname = "dusklight";
-      version = "2.0.4";
-      src = pkgs.fetchurl {
-        url = "https://github.com/TwilitRealm/dusklight/releases/download/v${version}/Dusklight-v${version}-linux-x86_64.AppImage";
-        hash = "sha256-Y/Z36yUUrHdjrKHVJhin6ZHZORgfVXgcfUM92VXQbP0=";
-      };
-      contents = pkgs.appimageTools.extract {inherit pname version src;};
-    in
-      pkgs.appimageTools.wrapType2 {
-        inherit pname version src;
-        extraInstallCommands = ''
-          entry=share/applications/dev.twilitrealm.dusk.desktop
-          install -m 444 -D ${contents}/dev.twilitrealm.dusk.desktop $out/$entry
-          substituteInPlace $out/$entry --replace-fail 'Exec=dusklight' \
-            'Exec=${lib.getExe' pkgs.gamemode "gamemoderun"} dusklight --cvar=backend.checkForUpdates=false'
-          cp -r ${contents}/usr/share/icons $out/share/icons
-        '';
-      })
-  ];
 
   users.users.${username}.extraGroups = ["gamemode"];
 
