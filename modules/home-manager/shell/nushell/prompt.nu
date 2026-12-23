@@ -37,6 +37,26 @@ const GLYPH = {
 # Where the kernel publishes batteries.
 const POWER = "/sys/class/power_supply"
 
+# Filesystems where every lookup is a round trip to a server. gstat's search
+# for a repository took 0.5 to 2.7s per prompt on an sshfs mount, outside any
+# repository.
+const NETWORK_FS = [nfs nfs4 cifs smb3 9p ceph afs fuse.sshfs fuse.rclone fuse.davfs2 fuse.gvfsd-fuse]
+
+# Whether the directory is on one of them: the type of the longest mount point
+# that leads to it. Read from the kernel's mount table, so asking never
+# touches the mount itself. Without that table (no procfs) the answer is no.
+def on-network-fs []: nothing -> bool {
+    let dir = $env.PWD
+    let type = (try {
+        open --raw /proc/mounts | lines | parse "{dev} {mount} {type} {rest}"
+        # The table writes a space in a mount point as \040.
+        | update mount { str replace --all '\040' ' ' }
+        | where {|m| $m.mount == "/" or $dir == $m.mount or ($dir | str starts-with ($m.mount + "/")) }
+        | sort-by {|m| $m.mount | str length } | last | get type
+    } catch { "" })
+    $type in $NETWORK_FS
+}
+
 # `text` in `style`, or nothing when there is no text, so an absent segment
 # drops out of the row instead of leaving a gap.
 def paint [style: any, text: string]: nothing -> string {
@@ -149,9 +169,14 @@ def lead []: nothing -> string {
 export def left []: nothing -> string {
     # --exact-tag: only a tag on HEAD, without a walk through the history.
     # A failing call (the directory was deleted under the shell, say) must not
-    # take the prompt down with it.
-    let g = (try { gstat --exact-tag } catch { {repo_name: no_repository} })
-    let row = ([(seg-host) (seg-dir $g) ...(seg-git $g) (seg-package) (seg-battery)] | where $it != "" | str join " ")
+    # take the prompt down with it. On a network filesystem the row is the
+    # directory alone: no git and no package, since both read the mount.
+    let remote = (on-network-fs)
+    let g = if $remote { {repo_name: no_repository} } else {
+        try { gstat --exact-tag } catch { {repo_name: no_repository} }
+    }
+    let package = if $remote { "" } else { seg-package }
+    let row = ([(seg-host) (seg-dir $g) ...(seg-git $g) $package (seg-battery)] | where $it != "" | str join " ")
     $"(lead)($row)\n"
 }
 
@@ -225,7 +250,10 @@ def seg-jobs []: nothing -> string {
 # shell behind one "via", then the jobs. It sits on the input line
 # and reedline hides it once the typing reaches it.
 export def right []: nothing -> string {
-    let via = ([...(seg-tools) (seg-nix)] | where $it != "" | str join " ")
+    # The toolchains come from a listing of the directory, which a network
+    # filesystem answers from the server once its cache has run out.
+    let tools = if (on-network-fs) { [] } else { seg-tools }
+    let via = ([...$tools (seg-nix)] | where $it != "" | str join " ")
     [(if ($via | is-empty) { "" } else { $"via ($via)" }) (seg-jobs)] | where $it != "" | str join " "
 }
 
@@ -235,6 +263,8 @@ export def right []: nothing -> string {
 # pays a few file reads per submit where gstat's status walk costs up to
 # 25ms.
 def head-name []: nothing -> string {
+    # Every `.git` it looks for is a lookup on the mount.
+    if (on-network-fs) { return "" }
     let parts = ($env.PWD | path split)
     let dot = (
         ($parts | length)..1
