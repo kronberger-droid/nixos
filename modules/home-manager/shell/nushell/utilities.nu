@@ -149,26 +149,104 @@ def typst-watch-all [
 }
 
 # Mount/unmount the IAP fileserver (VPN-gated) over sshfs.
-# Connect the VPN *first*. reconnect + keepalive turn a VPN drop into a
-# bounded I/O error and auto-recovery instead of an indefinite hang. The
-# mountpoint lives under ~/Network so syncthing never scans it.
-#   iap-server            mount (default)
+# reconnect + keepalive turn a VPN drop into a bounded I/O error and
+# auto-recovery instead of an indefinite hang. The mountpoint lives under
+# ~/Network so syncthing never scans it.
+#
+# The mount runs a list of checks first and stops at the first that fails,
+# saying what to do. sshfs cannot do that itself: it hides ssh's messages
+# and waits a minute for the password prompt, so a dead route, a wrong
+# source address and an unknown host key all end in the same
+# "Timeout waiting for prompt".
+#   iap-server            check, then mount (default)
+#   iap-server check      run the checks only
 #   iap-server unmount    unmount before dropping the VPN
 #   iap-server unmount -f lazy-detach a wedged mount (connection died)
 #   iap-server status     show whether it's mounted
-#   iap-server connect    interactive ssh, e.g. to accept the host key once
+#   iap-server connect    sftp session, e.g. to accept the host key once
 def iap-server [
-    action: string = "mount"   # mount, unmount, status, connect
+    action: string = "mount"   # mount, check, unmount, status, connect
     --force (-f)               # for unmount: lazy-detach a wedged mount
 ] {
-    let host = "kronberger@iap-fileserver-1.iap.tuwien.ac.at"
+    let hostname = "iap-fileserver-1.iap.tuwien.ac.at"
+    let host = $"kronberger@($hostname)"
     let remote = "/sph"
     let port = 10222
+    # The server's firewall admits one source, the address TU.it fixed to
+    # this VPN account. The gateway hands out a pool address instead while
+    # an earlier session still holds the fixed one.
+    let vpn_addr = "128.131.227.123"
+    let vpn_sessions = "https://nix.kom.tuwien.ac.at/vpn-sessions"
+    let secret = "/run/secrets/sftp-password"
     let mountpoint = ("~/Network/iap-server" | path expand)
     let listed = (^mount | lines | where ($it | str contains $mountpoint) | is-not-empty)
     # A listed mount whose sshfs died (or whose link hangs) is stale, not mounted
     let mounted = $listed and ((^timeout 2 ls $mountpoint | complete).exit_code == 0)
     let stale = $listed and not $mounted
+
+    def pass [name: string, detail: string] {
+        print $"(ansi green)✓(ansi reset) ($name | fill --width 9) ($detail)"
+    }
+    # The failed check, then what to do about it, one line each.
+    def fail [name: string, detail: string, ...hints: string] {
+        print $"(ansi red)✗(ansi reset) ($name | fill --width 9) ($detail)"
+        for hint in $hints { print $"  (ansi yellow)→(ansi reset) ($hint)" }
+    }
+
+    # True when the mount can be expected to work. Ordered from the network
+    # up, so the first failure is the cause and not a symptom of it.
+    def preflight [hostname: string, port: int, vpn_addr: string, vpn_sessions: string, secret: string] {
+        let resolved = (^getent ahostsv4 $hostname | complete)
+        if $resolved.exit_code != 0 {
+            fail "dns" $"cannot resolve ($hostname)" "check the network connection"
+            return false
+        }
+        let ip = ($resolved.stdout | lines | first | split row --regex '\s+' | first)
+        pass "dns" $ip
+
+        let route = (^ip -j route get $ip | complete)
+        let via = if $route.exit_code == 0 { $route.stdout | from json | get 0 } else { {} }
+        let src = ($via.prefsrc? | default "none")
+        let dev = ($via.dev? | default "none")
+        if $src != $vpn_addr {
+            if ($dev | str starts-with "tun") {
+                (fail "vpn" $"($dev) has ($src), the server only admits ($vpn_addr)"
+                    "the gateway gave a pool address: an earlier session still holds the fixed one"
+                    $"end it at ($vpn_sessions), or wait about an hour"
+                    "then reconnect once: tuwien-vpn stop; tuwien-vpn start")
+            } else {
+                (fail "vpn" $"route goes out through ($dev) as ($src), not the VPN"
+                    "start it: tuwien-vpn start")
+            }
+            return false
+        }
+        pass "vpn" $"($src) on ($dev)"
+
+        let probe = (^timeout 5 bash -c $"</dev/tcp/($ip)/($port)" | complete)
+        if $probe.exit_code == 124 {
+            (fail "port" $"no answer from ($ip):($port) within 5 s"
+                "the server or its firewall drops the connection; nothing to fix on this side")
+            return false
+        } else if $probe.exit_code != 0 {
+            fail "port" $"($ip):($port) refused the connection" "sshd on the server is down"
+            return false
+        }
+        pass "port" $"($ip):($port) answers"
+
+        if (^ssh-keygen -F $"[($hostname)]:($port)" | complete).exit_code != 0 {
+            (fail "host key" "not in known_hosts, so ssh would ask and sshfs cannot answer"
+                "accept it once: iap-server connect")
+            return false
+        }
+        pass "host key" "known"
+
+        if (try { open --raw $secret | str trim | is-empty } catch { true }) {
+            fail "password" $"cannot read ($secret)" "the agenix secret sftp-password is missing on this host"
+            return false
+        }
+        pass "password" $secret
+        true
+    }
 
     match $action {
         "mount" => {
@@ -176,14 +254,37 @@ def iap-server [
                 print $"(ansi yellow)Already mounted at ($mountpoint)(ansi reset)"
                 return
             }
+            if not (preflight $hostname $port $vpn_addr $vpn_sessions $secret) { return }
             if $stale {
                 fusermount3 -uz $mountpoint
                 print $"(ansi yellow)Detached stale mount at ($mountpoint)(ansi reset)"
             }
             mkdir $mountpoint
-            $"(open /run/secrets/sftp-password | str trim)(char newline)"
-            | sshfs $"($host):($remote)" $mountpoint -o $"password_stdin,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,port=($port)"
-            print $"(ansi green)Mounted ($host):($remote) -> ($mountpoint)(ansi reset)"
+            # Not through `complete`: the sshfs daemon would keep its pipes
+            # open. What sshfs prints goes straight to the terminal.
+            let ok = try {
+                $"(open --raw $secret | str trim)(char newline)"
+                | sshfs $"($host):($remote)" $mountpoint -o $"password_stdin,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,ConnectTimeout=10,port=($port)"
+                true
+            } catch { false }
+            if $ok {
+                pass "mount" $"($host):($remote) -> ($mountpoint)"
+            } else {
+                (fail "mount" "sshfs gave up after the checks passed, so the login itself failed"
+                    $"try the password by hand: iap-server connect"
+                    $"if it has changed, ($secret) is out of date")
+            }
+        }
+        "check" => {
+            if (preflight $hostname $port $vpn_addr $vpn_sessions $secret) {
+                if $mounted {
+                    pass "mount" $mountpoint
+                } else if $stale {
+                    fail "mount" $"stale at ($mountpoint)" "remount: iap-server"
+                } else {
+                    print $"  ready to mount at ($mountpoint)"
+                }
+            }
         }
         "unmount" => {
             if $force or $stale {
@@ -206,11 +307,12 @@ def iap-server [
             }
         }
         "connect" => {
-            ^ssh -p $port $host
+            # The server hands out files only, so a plain ssh is refused.
+            ^sftp -P $port $host
         }
         _ => {
             print $"(ansi red)Unknown action '($action)'(ansi reset)"
-            print "Usage: iap-server [mount | unmount | status | connect]  (unmount -f to force)"
+            print "Usage: iap-server [mount | check | unmount | status | connect]  (unmount -f to force)"
         }
     }
 }
