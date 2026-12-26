@@ -158,10 +158,6 @@ in {
   services.mautrix-whatsapp = {
     enable = true;
 
-    # The default build links libolm, which nixpkgs marks insecure, so the
-    # host would not evaluate. goolm is mautrix's pure-Go Olm.
-    package = pkgs.mautrix-whatsapp.override {withGoolm = true;};
-
     # The module only wires itself to Synapse and Conduit.
     serviceDependencies = ["tuwunel.service"];
 
