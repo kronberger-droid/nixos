@@ -30,9 +30,9 @@
   # bin dir is the job rustup's shims do, and it keeps whatever a wrapped
   # binary shells out to inside its own toolchain.
   #
-  # Worth remembering the next time target/ is audited (see cargo-sweep below):
-  # this is a whole second compiler, orphaning object sets on nightly's release
-  # cadence rather than stable's. `cargo sweep --installed -r` collects both.
+  # Worth remembering the next time build artifacts are audited (see the
+  # cargo-sweep timer below): this is a whole second compiler, orphaning object
+  # sets on nightly's release cadence rather than stable's.
   rustNightlyShims =
     pkgs.runCommand "rust-nightly-shims" {
       nativeBuildInputs = [pkgs.makeWrapper];
@@ -65,15 +65,6 @@ in {
     # network into ~/.cargo/advisory-db on first run, so it only makes sense as
     # a thing you invoke by hand, not as part of a nix build.
     cargo-audit
-    # Reclaims target/ artifacts cargo itself will never drop. Each checkout
-    # keeps a private copy of every dependency's objects, and because the
-    # toolchain above tracks rust-overlay's latest stable, every update orphans
-    # the previous compiler's entire object set with nothing to collect it —
-    # that is how these grew to 313GB across the fleet of Rust checkouts, 226GB
-    # of it under nushell alone. Run by hand from a project (or a parent dir):
-    #   cargo sweep --installed -r     # drop artifacts from toolchains you no longer have
-    #   cargo sweep --time 30 -r       # drop anything not touched in 30 days
-    cargo-sweep
 
     # What build scripts reach for. rustc links through `cc` even where
     # rust-lld does the linking, so without a C compiler nothing links at all;
@@ -90,12 +81,19 @@ in {
     serpl
   ];
 
-  # Weekly cleanup of what cargo never collects on its own. cargo-sweep only
-  # knows a project's target/, which since the per-workspace build-dir (see
-  # cargo.nix) holds just the final binaries; the bulk sits under
-  # ~/.cargo/build/<hash>/. A hash dir maps to no path cargo will tell us, so
-  # it goes once nothing in it has been touched for 30 days: its checkout was
-  # deleted, or is idle enough that a rebuild is fine.
+  # Weekly cleanup of what cargo never collects on its own. Each checkout keeps
+  # a private copy of every dependency's objects, and every toolchain update
+  # orphans the previous compiler's set: 313GB across the Rust checkouts once,
+  # 226GB of it under nushell. Since the per-workspace build-dir (see
+  # cargo.nix) that bulk sits under ~/.cargo/build/<hash>/. A hash dir maps to
+  # no path cargo will tell us, so it goes once nothing in it has been touched
+  # for 30 days: its checkout was deleted, or is idle enough that a rebuild is
+  # fine.
+  #
+  # Named after the tool it used to run on each project's target/ as well.
+  # cargo-sweep 0.8.0 finds nothing under the build-dir layout of cargo 1.100,
+  # is abandoned upstream and gone from nixpkgs (#607309). target/ holds just
+  # the final binaries now and nothing prunes them.
   systemd.user.services.cargo-sweep = {
     Unit.Description = "Prune stale cargo build artifacts";
     Service = {
@@ -103,10 +101,7 @@ in {
       Nice = 19;
       IOSchedulingClass = "idle";
       ExecStart = toString (pkgs.writeShellScript "cargo-sweep" ''
-        export PATH=${pkgs.lib.makeBinPath [rustToolchain pkgs.cargo-sweep pkgs.coreutils pkgs.findutils]}
-        if [ -d "$HOME/Projects" ]; then
-          cargo sweep --time 30 -r "$HOME/Projects" || true
-        fi
+        export PATH=${pkgs.lib.makeBinPath [pkgs.coreutils pkgs.findutils]}
         build="''${CARGO_HOME:-$HOME/.cargo}/build"
         [ -d "$build" ] || exit 0
         for d in "$build"/*/*/; do
