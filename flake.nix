@@ -176,7 +176,6 @@
     baseOverlays = system: [
       # `pkgs.rust-bin`, for modules/home-manager/editors/dev-tools.nix.
       inputs.rust-overlay.overlays.default
-      (import ./modules/shared/nix-direnv-overlay.nix)
       (final: _: {
         claude-code-bin = inputs.claude-code.packages.${system}.claude-code;
         flake-versions = final.callPackage ./pkgs/flake-versions {};

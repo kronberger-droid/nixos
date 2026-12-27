@@ -36,8 +36,6 @@ config. Its namespaces follow `appservice.bot.username` and
 
 ## Traps
 
-- **libolm.** The default `mautrix-whatsapp` links it and nixpkgs marks it
-  insecure, so the host does not evaluate. Built with `withGoolm = true`.
 - **Forced system libraries.** The cargo setup hook exports
   `AWS_LC_SYS_USE_SYSTEM=1` and `JEMALLOC_OVERRIDE`; tuwunel 1.9.4 fails
   without `aws-lc` and an unprefixed jemalloc (nixpkgs #585169). Fixed in the
