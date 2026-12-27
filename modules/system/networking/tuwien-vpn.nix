@@ -103,6 +103,12 @@ in {
       after = ["network-online.target"];
       wants = ["network-online.target"];
 
+      # A switch leaves a running session alone; the new unit applies at the
+      # next start. Restarted, it costs a login, a TOTP code and one of three
+      # session slots, and its start can land while names do not resolve yet,
+      # which fails the unit and with it the whole activation.
+      restartIfChanged = false;
+
       serviceConfig = {
         Type = "simple";
         ExecStart = connectScript;
