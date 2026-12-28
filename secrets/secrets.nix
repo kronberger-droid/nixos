@@ -124,8 +124,9 @@ in {
   # tunnel's hostnames. Only the server runs cloudflared.
   "cloudflared-website.age".publicKeys = for [homeserver];
   # ZOTERO_DAV_USER / ZOTERO_DAV_PASSWORD for the WebDAV server backing Zotero
-  # file sync. Only the server reads it — the Zotero clients hold the same
-  # password in their own settings store, not from here.
+  # file sync. Only the server reads it. The password is stored as
+  # `{bcrypt}<hash>`, which webdav 6 requires; the Zotero clients hold the
+  # plain password in their own settings store, not from here.
   "webdav-zotero.age".publicKeys = for [homeserver];
   # MAUTRIX_WHATSAPP_BRIDGE_LOGIN_SHARED_SECRET=as_token:<token>, the
   # double-puppet appservice token (services/matrix.nix). Anyone holding it

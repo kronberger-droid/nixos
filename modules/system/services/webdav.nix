@@ -29,7 +29,9 @@ in {
       users = [
         {
           # Rendered into the world-readable store, so no inline values. webdav
-          # resolves {env} from environmentFile at startup.
+          # resolves {env} from environmentFile at startup. Since 6.0.0 the
+          # password there has to be `{bcrypt}<hash>` from `webdav bcrypt`; a
+          # plain one fails the config check and the unit never starts.
           username = "{env}ZOTERO_DAV_USER";
           password = "{env}ZOTERO_DAV_PASSWORD";
           permissions = "CRUD";
