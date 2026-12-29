@@ -39,8 +39,57 @@
     ${lib.getExe pkgs.jq} '.custom_theme = "Base16.json"' "$dir/settings.json" > "$dir/settings.json.new"
     ${pkgs.coreutils}/bin/mv "$dir/settings.json.new" "$dir/settings.json"
   '';
+
+  # Closes the window on focus loss, unless `open` below marked it to stay.
+  panel = pkgs.replaceVarsWith {
+    src = ./spotifast-panel.nu;
+    replacements = {
+      inherit (pkgs) coreutils;
+      nu = pkgs.nushell;
+      niri = lib.getExe config.wayland.windowManager.niri.package;
+    };
+    isExecutable = true;
+  };
+
+  open = pkgs.writeShellScript "spotifast-open" ''
+    : > "$XDG_RUNTIME_DIR/spotifast-keep"
+    exec ${lib.getExe pkgs.spotifast} "$@"
+  '';
 in {
   home.packages = [pkgs.spotifast];
+
+  # Shadows the package's own entry. From here the window stays open, from the
+  # tray icon it is a panel that closes when it loses the focus.
+  xdg.desktopEntries.spotifast = {
+    name = "Spotifast";
+    genericName = "Music Player";
+    comment = "A native Spotify client";
+    exec = "${open} %u";
+    icon = "spotifast";
+    terminal = false;
+    startupNotify = true;
+    categories = ["AudioVideo" "Audio" "Player" "Music"];
+    mimeType = ["x-scheme-handler/spotify"];
+    settings = {
+      Keywords = "spotify;music;player;streaming;spotifast;";
+      StartupWMClass = "spotifast";
+    };
+  };
+
+  systemd.user.services.spotifast-panel = {
+    Unit = {
+      Description = "Close Spotifast's panel on focus loss";
+      PartOf = ["graphical-session.target"];
+      After = ["graphical-session.target"];
+      ConditionEnvironment = "NIRI_SOCKET";
+    };
+    Service = {
+      ExecStart = "${panel}";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+    Install.WantedBy = ["graphical-session.target"];
+  };
 
   # Spotifast plays through Spotify's Soloist, which it runs as a child, so
   # this host is a Connect device for as long as it runs. Hence at login and
