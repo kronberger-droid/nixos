@@ -1,9 +1,9 @@
 #!@coreutils@/bin/env -S @nu@/bin/nu -n --no-std-lib
 
 # Draws the focused workspace's columns in the bar's middle: a line per column,
-# as wide as the column is on the screen. A column of several windows gets two
-# lines, the first window's and one for all below it. The focused window's line
-# is lit.
+# as wide as the column is on the screen, the focused one lit. Stacked windows
+# get two lines, the first window's and one for all below it. Tabbed ones show
+# one window at a time, and get one line that is broken.
 #
 # Ironbar cannot add widgets at runtime, so ironbar.nix lays out a fixed number
 # of buttons, and this fills them through ironvars: `map_<n>` is the line,
@@ -20,11 +20,11 @@ use "@barLib@" *
 
 # niri is called bare, as scratchpad.nu does: this only runs inside its
 # session.
-def output-widths []: nothing -> record {
+def output-sizes []: nothing -> record {
   let r = (^niri msg -j outputs | complete)
   if $r.exit_code != 0 { return {} }
   $r.stdout | from json | transpose name output
-  | reduce --fold {} {|o, acc| $acc | upsert $o.name ($o.output.logical?.width? | default 0) }
+  | reduce --fold {} {|o, acc| $acc | upsert $o.name ($o.output.logical? | default {width: 0, height: 0}) }
 }
 
 # The state after `event`, or null when it changes nothing drawn here.
@@ -33,7 +33,7 @@ def apply [event: record]: record -> any {
   let kind = ($event | columns | first)
   let e = ($event | get $kind)
   match $kind {
-    "WorkspacesChanged" => { $s | update workspaces $e.workspaces | update widths (output-widths) }
+    "WorkspacesChanged" => { $s | update workspaces $e.workspaces | update outputs (output-sizes) }
     "WorkspaceActivated" => {
       if not $e.focused { return null }
       $s | update workspaces ($s.workspaces | each {|w| $w | update is_focused ($w.id == $e.id) })
@@ -58,6 +58,14 @@ def apply [event: record]: record -> any {
   }
 }
 
+# A line of `n` characters, as up to three dashes with a hairline between them.
+def broken [n: int]: nothing -> string {
+  let side = ([1 ($n / 3 | math round)] | math max)
+  [$side ($n - 2 * $side) $side] | where $it > 0
+  | each {|len| '' | fill --width $len --character '━' }
+  | str join "<span size='3pt'> </span>"
+}
+
 # The lines to draw, one record per slot, and the window that is lit.
 def render []: record -> record {
   let s = $in
@@ -68,14 +76,20 @@ def render []: record -> record {
     | insert col {|w| $w.layout.pos_in_scrolling_layout.0 })
   # A floating window has no column, so the last tiled one stays lit.
   let lit = ([$ws.active_window_id? $s.lit] | where $it != null and $it in $tiled.id | get 0?)
-  let screen = ($s.widths | get -o ($ws.output? | default "") | default 0)
+  let screen = ($s.outputs | get -o ($ws.output? | default "") | default {width: 0, height: 0})
 
   let slots = ($tiled | group-by col --to-table | sort-by {|g| $g.col | into int } | each {|g|
     let width = ($g.items | each {|w| $w.layout.tile_size.0 } | math max)
-    let n = if $screen > 0 { $width / $screen * $FULL | math round | into int } else { 1 }
-    let line = ('' | fill --width ([$n 1] | math max) --character '━')
+    let n = if $screen.width > 0 { $width / $screen.width * $FULL | math round | into int } else { 1 }
     let stack = ($g.items | sort-by {|w| $w.layout.pos_in_scrolling_layout.1 })
-    let rows = ([($stack | first 1) ($stack | skip 1)] | where ($it | is-not-empty))
+    # niri does not say which columns are tabbed. Tabs are each as tall as the
+    # column, thus together taller than the screen, which a stack never is.
+    let height = ($stack | each {|w| $w.layout.tile_size.1 } | math sum)
+    let tabbed = ($stack | length) > 1 and $screen.height > 0 and $height > $screen.height
+    let line = if $tabbed { broken $n } else { '' | fill --width ([$n 1] | math max) --character '━' }
+    let rows = if $tabbed { [$stack] } else {
+      [($stack | first 1) ($stack | skip 1)] | where ($it | is-not-empty)
+    }
     {
       text: ($rows | each {|ws|
         $"<span color='(if $lit in $ws.id { $LIT } else { $DIM })' line_height='0.3'>($line)</span>"
@@ -88,7 +102,7 @@ def render []: record -> record {
 }
 
 def main [] {
-  mut state: any = {windows: [], workspaces: [], widths: {}, lit: null}
+  mut state: any = {windows: [], workspaces: [], outputs: {}, lit: null}
   let slots = ($SLOTS | into int)
   # Nothing is known of the ironvars yet: they outlive `ironbar reload`.
   mut drawn: any = (1..$slots | each { {text: null, tip: null, shown: null} })
