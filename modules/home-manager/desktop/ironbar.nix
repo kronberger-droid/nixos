@@ -388,7 +388,12 @@
       ++ map (n: {
         type = "button";
         class = "column";
-        label = "#map_${toString n}";
+        widgets = [
+          {
+            type = "label";
+            label = "#map_${toString n}";
+          }
+        ];
         tooltip = "#map_${toString n}_tip";
         show_if = "#map_${toString n}_shown";
         transition_type = "none";
@@ -727,14 +732,15 @@
     #spacer.watched { box-shadow: inset 0 2px @base08; }
     #watched { color: @base08; }
 
-    .column { padding: 0 3px; min-height: 30px; }
+    /* On hover a low box around the lines, which is the button's child: the
+       button, and what takes the click, stays as tall as the bar. The label is
+       taller than the box and reaches out of it. */
+    .column { padding: 0 1px; }
+    .column > box { margin: 8px 0 11px; padding: 0 3px; min-height: 11px; border-radius: 4px; }
+    .column label { margin: -8px 0 -11px; }
     /* A window of width 0 gets half the screen from niri. */
     #map { min-width: 20px; }
-    /* Drawn as an image, so that it hugs the lines while the button, and what
-       takes the click, stays as tall as the bar. */
-    .column:hover {
-      background: linear-gradient(@base02, @base02) center 8px / 100% 11px no-repeat;
-    }
+    .column:hover > box { background-color: @base02; }
     /* A workspace switch, see minimap.nu. The bar's edge cuts the lines off. */
     @keyframes rise-a { 0%, 25% { transform: translateY(30px); opacity: 0; } }
     @keyframes rise-b { 0%, 25% { transform: translateY(30px); opacity: 0; } }
