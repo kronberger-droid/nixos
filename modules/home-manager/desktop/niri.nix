@@ -147,7 +147,7 @@
       default-column-width.proportion = 0.45;
       default-window-height.proportion = 1.0;
       default-floating-position._props = {
-        x = -4;
+        x = 4;
         y = 0;
         relative-to = "top-right";
       };
