@@ -139,11 +139,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # nushell from upstream main, since nixpkgs only carries releases. See
-    # modules/shared/nushell-overlay.nix. Temporarily my fork's `naersk` branch,
-    # which is upstream main plus nushell#19926. Go back to
-    # `github:nushell/nushell` once that lands.
+    # modules/shared/nushell-overlay.nix.
     nushell = {
-      url = "github:kronberger-droid/nushell/naersk";
+      url = "github:nushell/nushell";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.rust-overlay.follows = "rust-overlay";
     };
