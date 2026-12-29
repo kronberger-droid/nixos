@@ -4,30 +4,27 @@
   lib,
   ...
 }: let
-  # Shades between two slots come from transparency, so a card stands out on
-  # the window and on the panel alike.
+  # Shades between two slots come from transparency.
   theme = pkgs.writeText "Base16.json" (builtins.toJSON {
     base = "dark";
     colors = with config.scheme; {
       window = "#${base00}";
-      panel = "#${base01}";
+      panel = "#${base00}";
       surface = "#${base02}80";
       surface_hover = "#${base02}";
       surface_active = "#${base03}a0";
       outline = "#${base02}";
       text = "#${base05}";
       secondary = "#${base04}";
-      dim = "#${base0F}";
-      # Not base0F, the accent of the bar: it marks the playing track by its
-      # text color, and base0F is darker than the rows around it.
-      accent = "#${base0D}";
+      dim = "#${base04}a0";
+      accent = "#${base0F}";
       accent_hover = "#${base04}";
       on_accent = "#${base00}";
       danger = "#${base08}";
       warning = "#${base0A}";
       overlay = "#${base01}";
       shadow = "#00000080";
-      tint = "#${base0D}18";
+      tint = "#${base0F}18";
     };
   });
 
