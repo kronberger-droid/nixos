@@ -100,20 +100,6 @@
       default-window-height.proportion = 0.6;
     }
 
-    # The system monitor (bottom), sized for its default layout. Matched by
-    # app-id (set via the terminal's --app-id/--class flag at launch)
-    # because a TUI's terminal title arrives via OSC after the window is
-    # already sized. Both the Mod+Shift+T keybind and the
-    # bar's cpu module launch with this app-id.
-    {
-      match._props.app-id = "^sysmonitor$";
-      open-floating = true;
-      default-column-width.fixed = 1200;
-      default-window-height.fixed = 750;
-      min-width = 1000;
-      min-height = 650;
-    }
-
     # The bar's TUI popups (ironbar/nu/tui.nu), under the end of the bar their
     # modules are on.
     {
@@ -138,6 +124,15 @@
       match._props.app-id = "^popup-wifi$";
       default-column-width.fixed = 1000;
       default-window-height.fixed = 700;
+    }
+
+    # Sized for bottom's default layout.
+    {
+      match._props.app-id = "^popup-monitor$";
+      default-column-width.fixed = 1200;
+      default-window-height.fixed = 750;
+      min-width = 1000;
+      min-height = 650;
     }
 
     # Nemo file manager
@@ -492,8 +487,7 @@ in {
             cwdArg = true;
           };
         };
-        # An argv now: nothing in it needs a shell.
-        "${modifier}+T" = titled "System monitor" {spawn = [terminal config.terminal.appIdFlag "sysmonitor" config.terminal.execFlag "${pkgs.bottom}/bin/btm"];};
+        "${modifier}+T" = titled "System monitor" {spawn = ["${config.xdg.configHome}/ironbar/scripts/tui" "monitor"];};
         "${modifier}+X" = titled "Files (yazi)" {
           spawn-sh = termSpawn {
             floating = true;

@@ -39,7 +39,7 @@ const WORKDIR_FLAG = "@terminalWorkingDirFlag@"
 const TERMINAL_ID = "@terminalEmulator@"
 const HELIUM_ID   = "helium"
 # Popups that tile only by accident; their own scripts bring them back.
-const SKIP = ["spotifast" "floating_shell" "sysmonitor"]
+const SKIP = ["spotifast" "floating_shell"]
 
 # Programs a restored terminal starts again; set in ironbar.nix.
 def rerun-list []: nothing -> list<string> { '@rerun@' | from json }

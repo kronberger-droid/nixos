@@ -14,7 +14,6 @@
 
 # Binaries by store path; see ironbar.nix for why these are consts and not
 # spelled inline at the call sites.
-const BOTTOM = "@bottom@/bin/btm"
 const POPUPS = {
   # nmtui with the bar's colours, or impala once iwd replaces NetworkManager;
   # ironbar.nix picks.
@@ -22,6 +21,7 @@ const POPUPS = {
   audio: "@wiremix@/bin/wiremix"
   bluetooth: "@bluetui@/bin/bluetui"
   calendar: "@calcurse@/bin/calcurse"
+  monitor: "@bottom@/bin/btm"
 }
 
 # How long the terminal gets to open its window before the watcher gives up.
@@ -76,11 +76,6 @@ def "main watch" [what: string] {
 }
 
 def main [what: string] {
-  if $what == "monitor" {
-    # Stays open without focus, like niri.nix's Mod+T.
-    spawn-terminal sysmonitor $BOTTOM
-    return
-  }
   if $what not-in $POPUPS {
     error make {msg: $"unknown tui: ($what)"}
   }
