@@ -20,11 +20,12 @@ def inhibited? []: nothing -> bool {
   (^$SYSTEMCTL --user is-active idle-inhibit.service | complete).exit_code == 0
 }
 
+# No text while off, which hides it on the bar; `detail` is its row in the panel.
 def status-json []: nothing -> string {
   if (inhibited?) {
-    {text: "\u{f06e}", tooltip: "Idle inhibited", class: "activated"}
+    {text: "\u{f06e}", detail: "on", tooltip: "Idle inhibited", class: "activated"}
   } else {
-    {text: "\u{f070}", tooltip: "Idle not inhibited", class: "deactivated"}
+    {text: "", detail: "off", tooltip: "Idle not inhibited", class: "deactivated"}
   } | to json --raw
 }
 

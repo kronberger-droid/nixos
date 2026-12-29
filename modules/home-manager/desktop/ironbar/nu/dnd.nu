@@ -19,11 +19,12 @@ def refresh [] {
   ^$BRIDGE push dnd (status-json)
 }
 
+# No text while off, which hides it on the bar; `detail` is its row in the panel.
 def status-json []: nothing -> string {
   if (on?) {
-    {text: "\u{f1f6}", alt: "on", tooltip: "Do Not Disturb: ON", class: "on"}
+    {text: "\u{f1f6}", detail: "on", tooltip: "Do Not Disturb: ON", class: "on"}
   } else {
-    {text: "\u{f0f3}", alt: "off", tooltip: "Do Not Disturb: OFF", class: "off"}
+    {text: "", detail: "off", tooltip: "Do Not Disturb: OFF", class: "off"}
   } | to json --raw
 }
 

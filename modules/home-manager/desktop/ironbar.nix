@@ -402,6 +402,8 @@
         (attention "cpu" 5000 {on_click_left = run "tui" "monitor";})
         (attention "ram" 5000 {on_click_left = run "tui" "monitor";})
         (attention "temp" 5000 {on_click_left = run "tui" "monitor";})
+        (attention "idle" 30000 {on_click_left = run "idle" "toggle";})
+        (attention "dnd" 30000 {on_click_left = run "dnd" "toggle";})
 
         (streamed "mpris" {
           show_if = "#mpris_shown";
@@ -434,9 +436,6 @@
           ];
         }
         sep
-
-        (status "idle" 30000 {on_click_left = run "idle" "toggle";})
-        (status "dnd" 30000 {on_click_left = run "dnd" "toggle";})
 
         (status "bluetooth" 30000 {
           on_click_left = run "tui" "bluetooth";
@@ -566,6 +565,8 @@
                 (reading "" "CPU" "cpu" (run "tui" "monitor"))
                 (reading "" "Memory" "ram" (run "tui" "monitor"))
                 (reading "" "Temperature" "temp" (run "tui" "monitor"))
+                (reading "" "Stay awake" "idle" (run "idle" "toggle"))
+                (reading "" "Do not disturb" "dnd" (run "dnd" "toggle"))
               ];
             }
           ];
