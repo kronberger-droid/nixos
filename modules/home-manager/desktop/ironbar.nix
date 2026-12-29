@@ -61,14 +61,6 @@
   };
 
   bridge = script "bridge" {inherit barLib;};
-  # Every bar shares this name, so popup.nu can hide popups over IPC without
-  # knowing which output's bar it is.
-  barName = "main";
-  popup = script "popup" {
-    inherit barLib barName;
-    inherit (pkgs) ironbar;
-    barHeight = toString bar.height;
-  };
   level = script "level" {
     inherit barLib;
     inherit (pkgs) wireplumber;
@@ -81,14 +73,8 @@
     m
     // {
       tooltip = "#${name}_tip";
-      on_mouse_enter = lib.concatStringsSep "; " (lib.optional (m ? on_mouse_enter) m.on_mouse_enter ++ ["${level} ${name}"]);
+      on_mouse_enter = "${level} ${name}";
     };
-
-  # On every module with a popup; see popup.nu.
-  popupHooks = {
-    on_mouse_enter = "${popup} enter";
-    on_mouse_exit = "${popup} leave";
-  };
 
   # Where workspaces.nu keeps its saves; nushell gets it too, see below.
   workspacesDir = "${config.xdg.dataHome}/niri-workspaces";
@@ -384,10 +370,11 @@
   };
 
   bar = {
-    name = barName;
     position = "top";
     height = 30;
     anchor_to_edges = true;
+    # A click anywhere outside closes the popup.
+    popup_autohide = true;
 
     start = [
       (button "launcher pill" "" (run "menu" "launcher"))
@@ -432,7 +419,6 @@
           class = "mod";
           tooltip = "#vpn_tip";
           on_click_right = run "vpn" "disconnect-all";
-          inherit (popupHooks) on_mouse_enter on_mouse_exit;
           bar = [
             {
               type = "button";
@@ -497,7 +483,6 @@
           on_scroll_up = volumeStep "+";
           on_scroll_down = volumeStep "-";
           smooth_scroll_speed = 10;
-          inherit (popupHooks) on_mouse_enter on_mouse_exit;
         })
         sep
       ]
@@ -507,7 +492,6 @@
         (levelled "battery" {
           type = "battery";
           class = "mod";
-          inherit (popupHooks) on_mouse_enter on_mouse_exit;
           show_icon = false;
           use_default_profiles = false;
           format = lib.last batteryGlyphs;
@@ -566,7 +550,6 @@
           type = "custom";
           name = "panel";
           class = "handle";
-          inherit (popupHooks) on_mouse_enter on_mouse_exit;
           bar = [
             {
               type = "button";
