@@ -2,7 +2,6 @@
   config,
   pkgs,
   lib,
-  isNotebook,
   hasAccelerometer,
   osConfig ? null,
   ...
@@ -115,11 +114,6 @@ in {
         invisible = 1;
       };
     };
-  };
-
-  # ── Batsignal ───────────────────────────────────────────────────
-  services.batsignal = {
-    enable = isNotebook;
   };
 
   # ── Swayidle ────────────────────────────────────────────────────
