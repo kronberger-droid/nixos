@@ -8,12 +8,10 @@
   hasAccelerometer,
   username,
   ...
-}: let
-  dropkittenPkg = inputs.dropkitten.packages.${pkgs.stdenv.hostPlatform.system}.dropkitten;
-in {
+}: {
   home-manager = {
     extraSpecialArgs = {
-      inherit inputs host isNotebook hasAccelerometer dropkittenPkg;
+      inherit inputs host isNotebook hasAccelerometer;
     };
     useGlobalPkgs = true;
     useUserPackages = true;
@@ -124,7 +122,6 @@ in {
         # One home for each package: statix/deadnix live with the Nix LSP
         # set in editors/helix.nix.
         packages = with pkgs; [
-          dropkittenPkg
           # `claude-math`: claude with the math pane mod loaded. Desktop only,
           # since the pane draws images and the headless accounts have no
           # terminal to show them in.

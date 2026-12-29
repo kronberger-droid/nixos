@@ -1,68 +1,96 @@
 #!@coreutils@/bin/env -S @nu@/bin/nu -n --no-std-lib
 
-# Port of waybar.nix's former `tui` attrset and `dropkittenCmd`, in one script.
+# Opens a TUI as a popup for the bar's modules: `tui wifi`, `tui audio` and so
+# on. A second call closes it again, and so does moving the focus elsewhere.
 #
-# Five modules open a TUI in a dropdown terminal: network -> nmtui or impala,
-# pulseaudio -> wiremix, bluetooth -> bluetui, clock -> calcurse, cpu ->
-# bottom. In
-# waybar.nix that was a Nix function applied five times; here it is one script
-# with a subcommand, so the widgets just call `scripts/tui wifi`.
+# Each popup has an app-id of its own, `popup-<name>`, and niri.nix's window
+# rules place and size it by that. app-id, not title: a TUI's title arrives via
+# OSC after the window maps, too late for a rule.
 #
 # The TUIs go by store path, like every other script here: the bar's
 # PATH is whatever the compositor handed systemd, and a bare name that is not
 # on it fails inside the freshly spawned terminal, where nothing shows the
 # error but the terminal's own splash.
-#
-# The system monitor is deliberately not routed through dropkitten: btop,
-# which it was until bottom replaced it, needed at least 80x24, and
-# dropkitten's fractional sizing came up short, so niri's sysmonitor window
-# rule sizes it instead.
 
 # Binaries by store path; see ironbar.nix for why these are consts and not
 # spelled inline at the call sites.
-const BLUETUI         = "@bluetui@/bin/bluetui"
-const BOTTOM          = "@bottom@/bin/btm"
-const CALCURSE        = "@calcurse@/bin/calcurse"
-const WIREMIX         = "@wiremix@/bin/wiremix"
-const DROPKITTEN      = "@dropkitten@/bin/dropkitten"
-# nmtui with the bar's colours, or impala once iwd replaces NetworkManager;
-# ironbar.nix picks.
-const WIFI_TUI        = "@wifiTui@"
+const BOTTOM = "@bottom@/bin/btm"
+const POPUPS = {
+  # nmtui with the bar's colours, or impala once iwd replaces NetworkManager;
+  # ironbar.nix picks.
+  wifi: "@wifiTui@"
+  audio: "@wiremix@/bin/wiremix"
+  bluetooth: "@bluetui@/bin/bluetui"
+  calendar: "@calcurse@/bin/calcurse"
+}
+
+# How long the terminal gets to open its window before the watcher gives up.
+const OPEN_WITHIN = 30sec
 
 use "@barLib@" *
 
-def drop [--width: number = 0.35, --height: number = 0.45, ...cmd: string] {
-  # dropkitten -W/-H take a float as a fraction of the screen and an int as
-  # logical pixels.
-  # -t takes one of dropkitten's known terminal names, not a path, so this is
-  # config.terminal.emulator rather than config.terminal.bin.
-  # Built as one list rather than spread across lines: nushell ends an external
-  # command at the newline, so a continuation line parses as a new expression.
-  let size = ["-W" ($width | into string) "-H" ($height | into string)]
-  let args = (["-t" "@terminalEmulator@"] ++ $size ++ ["--"] ++ $cmd)
-  detach $DROPKITTEN ...$args
+# niri is called bare, as scratchpad.nu does: this only runs inside its
+# session.
+def close [id: int] {
+  ^niri msg action close-window --id $id | complete | ignore
+}
+
+# Opens the popup and stays until it is closed, by itself or for losing focus.
+def "main watch" [what: string] {
+  let app_id = $"popup-($what)"
+  let start = (date now)
+  mut spawned = false
+  mut id: any = null
+  mut focused = false
+
+  for line in (^niri msg --json event-stream | lines) {
+    # Only once the stream talks, so that the window cannot open unseen.
+    if not $spawned {
+      spawn-terminal $app_id ($POPUPS | get $what)
+      $spawned = true
+    }
+    let event = ($line | from json)
+
+    if $id == null {
+      let window = $event.WindowOpenedOrChanged?.window?
+      if $window != null and $window.app_id? == $app_id {
+        $id = $window.id
+        # niri may report the focus before the window, so it is read off both.
+        $focused = $window.is_focused
+      } else if (date now) - $start > $OPEN_WITHIN {
+        return
+      }
+      continue
+    }
+
+    if $event.WindowClosed?.id? == $id { return }
+    if "WindowFocusChanged" in $event {
+      if $event.WindowFocusChanged.id == $id {
+        $focused = true
+      } else if $focused {
+        close $id
+        return
+      }
+    }
+  }
 }
 
 def main [what: string] {
-  match $what {
-    "wifi" => {
-      # impala's tables are fixed-width, the device table alone about 88
-      # columns, so the size goes in pixels rather than fractions: 0.6 that
-      # fit the laptop panel's width spread across most of a 32" screen, and
-      # 0.45 of the panel's 1000 logical rows left the tables cramped. 1000px
-      # is about 100 columns of rio's 16px font.
-      drop --width 1000 --height 700 $WIFI_TUI
-    }
-    "audio" => { drop $WIREMIX }
-    "bluetooth" => { drop $BLUETUI }
-    "calendar" => { drop $CALCURSE }
-    "monitor" => {
-      # Straight to the terminal with the app-id niri's window rule matches.
-      # app-id, not title: a TUI's title arrives via OSC after the window
-      # maps, too late for the rule, which is why niri.nix's Mod+T does
-      # the same.
-      spawn-terminal sysmonitor $BOTTOM
-    }
-    _ => { error make {msg: $"unknown tui: ($what)"} }
+  if $what == "monitor" {
+    # Stays open without focus, like niri.nix's Mod+T.
+    spawn-terminal sysmonitor $BOTTOM
+    return
   }
+  if $what not-in $POPUPS {
+    error make {msg: $"unknown tui: ($what)"}
+  }
+
+  let windows = (^niri msg -j windows | complete)
+  let open = (if $windows.exit_code == 0 { $windows.stdout | from json } else { [] }
+    | where app_id? == $"popup-($what)")
+  if ($open | is-not-empty) {
+    close $open.0.id
+    return
+  }
+  detach $env.CURRENT_FILE "watch" $what
 }

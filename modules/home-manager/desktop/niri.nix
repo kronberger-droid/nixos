@@ -114,6 +114,32 @@
       min-height = 650;
     }
 
+    # The bar's TUI popups (ironbar/nu/tui.nu), under the end of the bar their
+    # modules are on.
+    {
+      match._props.app-id = "^popup-";
+      open-floating = true;
+      open-focused = true;
+      default-column-width.proportion = 0.35;
+      default-window-height.proportion = 0.45;
+      default-floating-position._props = {
+        x = 4;
+        y = 0;
+        relative-to = "top-right";
+      };
+    }
+
+    # impala's tables are fixed-width, the device table alone about 88
+    # columns, so the size goes in pixels: 0.6 that fit the laptop panel's
+    # width spread across most of a 32" screen, and 0.45 of the panel's 1000
+    # logical rows left the tables cramped. 1000px is about 100 columns of
+    # rio's 16px font.
+    {
+      match._props.app-id = "^popup-wifi$";
+      default-column-width.fixed = 1000;
+      default-window-height.fixed = 700;
+    }
+
     # Nemo file manager
     {
       match._props.app-id = "^nemo$";

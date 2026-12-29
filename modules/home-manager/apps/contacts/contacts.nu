@@ -92,8 +92,7 @@ def main [...search: string] {
     #
     # Flags as one list rather than spread across lines: nushell ends an
     # external command at the newline, so a continuation line inside a block
-    # parses as a new expression. Same reason ironbar/nu/tui.nu builds its
-    # dropkitten args this way.
+    # parses as a new expression.
     let flags = [
       "--delimiter" "\t"
       "--with-nth" "2.."

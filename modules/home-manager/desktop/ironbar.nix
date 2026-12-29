@@ -1,5 +1,4 @@
 {
-  dropkittenPkg,
   config,
   osConfig ? null,
   isNotebook,
@@ -151,9 +150,6 @@
     };
     tui = {
       inherit barLib;
-      dropkitten = dropkittenPkg;
-      # dropkitten -t wants the emulator's name, not its path.
-      terminalEmulator = config.terminal.emulator;
       inherit (pkgs) bottom bluetui calcurse wiremix;
       # impala needs iwd without NetworkManager on top; see the system's
       # networking/iwd.nix. nmtui keeps the colours it always had.

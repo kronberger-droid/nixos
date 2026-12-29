@@ -55,10 +55,6 @@
       url = "github:sadjow/claude-code-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    dropkitten = {
-      url = "github:kronberger-droid/dropkitten";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # The dmenu-style picker, see modules/home-manager/desktop/sieb.nix.
     sieb = {
       url = "github:kronberger-droid/sieb/main";

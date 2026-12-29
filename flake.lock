@@ -138,26 +138,6 @@
         "type": "github"
       }
     },
-    "dropkitten": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796571480,
-        "narHash": "sha256-YjPoMXqXvUMKByQddCOKrTNHq7s12EXEwj5GYgzWLjs=",
-        "owner": "kronberger-droid",
-        "repo": "dropkitten",
-        "rev": "36250ccb02f8762bea9c298061a2a2705e1f267b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "kronberger-droid",
-        "repo": "dropkitten",
-        "type": "github"
-      }
-    },
     "elements-of-style": {
       "flake": false,
       "locked": {
@@ -929,7 +909,6 @@
         "claude-mathpane": "claude-mathpane",
         "deploy-rs": "deploy-rs",
         "disko": "disko",
-        "dropkitten": "dropkitten",
         "elements-of-style": "elements-of-style",
         "helix": "helix",
         "home-manager": "home-manager",
