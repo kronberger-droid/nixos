@@ -86,13 +86,18 @@ def render []: record -> record {
     # column, thus together taller than the screen, which a stack never is.
     let height = ($stack | each {|w| $w.layout.tile_size.1 } | math sum)
     let tabbed = ($stack | length) > 1 and $screen.height > 0 and $height > $screen.height
-    let line = if $tabbed { broken $n } else { '' | fill --width ([$n 1] | math max) --character '━' }
-    let rows = if $tabbed { [$stack] } else {
-      [($stack | first 1) ($stack | skip 1)] | where ($it | is-not-empty)
+    let stacked = ($stack | length) > 1 and not $tabbed
+    # The two lines of a stack are thinner, thus set in a smaller size, and take
+    # more characters to be as wide. `rise` puts the pair on the others' height.
+    let line = if $tabbed { broken $n } else {
+      let len = if $stacked { $n / 0.7 | math round } else { $n }
+      '' | fill --width ([$len 1] | math max) --character '━'
     }
+    let style = if $stacked { "size='70%' line_height='0.1' rise='-1pt'" } else { "" }
+    let rows = if $stacked { [($stack | first 1) ($stack | skip 1)] } else { [$stack] }
     {
       text: ($rows | each {|ws|
-        $"<span color='(if $lit in $ws.id { $LIT } else { $DIM })' line_height='0.3'>($line)</span>"
+        $"<span color='(if $lit in $ws.id { $LIT } else { $DIM })' ($style)>($line)</span>"
       } | str join "\n")
       tip: ($stack | get app_id | str join ", ")
       shown: "true"
