@@ -718,6 +718,12 @@
     #scratchpad.closed { background-color: @panel_bg; }
 
     .tray .item { margin: 0 5px; }
+    /* `icon_size`, restated as a floor. The spacer squeezes both ends of the
+       bar to their minimum width, and a GtkPicture's minimum is 0. */
+    .tray .item picture {
+      min-width: 14px;
+      min-height: 14px;
+    }
     .tray .item:first-child { margin-left: 0; }
     .tray .item:last-child { margin-right: 0; }
 
