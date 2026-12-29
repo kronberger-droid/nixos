@@ -106,11 +106,9 @@
     mpris = {inherit (pkgs) playerctl;};
     watched = {inherit barLib;};
     claude = {
-      inherit barLib;
       # Written by users/claude.nix's session-status service.
       sessions = "/home/claude/.local/state/session-status/sessions.json";
-      # The launcher that opens Claude Code in the sandbox account.
-      claude = "/etc/profiles/per-user/${config.home.username}/bin/claude";
+      inherit (pkgs) libnotify;
       needs = "#${config.scheme.base0A}";
       failed = "#${config.scheme.base08}";
     };
