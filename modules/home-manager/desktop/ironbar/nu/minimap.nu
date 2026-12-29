@@ -106,8 +106,23 @@ def render []: record -> record {
   {slots: ($slots | first ([($SLOTS | into int) ($slots | length)] | math min)), lit: $lit}
 }
 
+# Which way niri slides from state `a` to `b`: "rise" to a workspace further
+# down, "drop" to one further up, null when the focus stays or changes output.
+def slide [a: record, b: record]: nothing -> any {
+  let from = ($a.workspaces | where is_focused | get 0?)
+  let to = ($b.workspaces | where is_focused | get 0?)
+  if $from == null or $to == null or $from.id == $to.id or $from.output != $to.output { return null }
+  # An empty workspace left behind is gone from `b`, and the ones below it have
+  # moved up, so the old order decides.
+  let idx = ($a.workspaces | where id == $to.id | get 0?.idx? | default $to.idx)
+  if $idx > $from.idx { "rise" } else { "drop" }
+}
+
 def main [] {
   mut state: any = {windows: [], workspaces: [], outputs: {}, lit: null}
+  # The class of the last slide. A CSS animation starts over only under another
+  # name, hence two of each direction.
+  mut slid = ""
   let slots = ($SLOTS | into int)
   # Nothing is known of the ironvars yet: they outlive `ironbar reload`.
   mut drawn: any = (1..$slots | each { {text: null, tip: null, shown: null} })
@@ -116,16 +131,29 @@ def main [] {
     let next = ($state | apply ($line | from json))
     if $next == null { continue }
     let r = ($next | render)
+    let way = (slide $state $next)
     $state = ($next | update lit $r.lit)
 
-    for i in 0..<$slots {
-      let old = ($drawn | get $i)
-      let new = ($r.slots | get -o $i | default ($old | update shown "false"))
-      let var = $"map_($i + 1)"
-      if $new.text != $old.text { set-var $var $new.text }
-      if $new.tip != $old.tip { set-var $"($var)_tip" $new.tip }
-      if $new.shown != $old.shown { set-var $"($var)_shown" $new.shown }
-      if $new != $old { $drawn = ($drawn | update $i $new) }
+    # Before the lines change, since the animation starts with them hidden.
+    if $way != null {
+      let class = if $slid == $"($way)-a" { $"($way)-b" } else { $"($way)-a" }
+      [[op class]; [remove-class $slid] [add-class $class]]
+      | where class != ""
+      | par-each {|c| style $c.op map $c.class }
+      $slid = $class
     }
+
+    let old = $drawn
+    let new = ($old | enumerate | each {|o|
+      $r.slots | get -o $o.index | default ($o.item | update shown "false")
+    })
+    # All at once: a call takes about 30ms, and a slide shows the lines after 60.
+    $old | zip $new | enumerate | each {|p|
+      let var = $"map_($p.index + 1)"
+      [[key field]; [$var text] [$"($var)_tip" tip] [$"($var)_shown" shown]]
+      | each {|v| {key: $v.key, old: ($p.item.0 | get $v.field), new: ($p.item.1 | get $v.field)} }
+    } | flatten | where {|v| $v.old != $v.new }
+    | par-each {|v| set-var $v.key $v.new }
+    $drawn = $new
   }
 }

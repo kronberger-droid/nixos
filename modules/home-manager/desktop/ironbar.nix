@@ -731,6 +731,15 @@
     /* A window of width 0 gets half the screen from niri. */
     #map { min-width: 20px; }
     .column:hover { background-color: @base02; }
+    /* A workspace switch, see minimap.nu. The bar's edge cuts the lines off. */
+    @keyframes rise-a { 0%, 25% { transform: translateY(30px); opacity: 0; } }
+    @keyframes rise-b { 0%, 25% { transform: translateY(30px); opacity: 0; } }
+    @keyframes drop-a { 0%, 25% { transform: translateY(-30px); opacity: 0; } }
+    @keyframes drop-b { 0%, 25% { transform: translateY(-30px); opacity: 0; } }
+    #map.rise-a { animation: rise-a 240ms ease-out; }
+    #map.rise-b { animation: rise-b 240ms ease-out; }
+    #map.drop-a { animation: drop-a 240ms ease-out; }
+    #map.drop-b { animation: drop-b 240ms ease-out; }
 
     .handle label { color: @base03; }
     .handle:hover label { color: @base05; }
