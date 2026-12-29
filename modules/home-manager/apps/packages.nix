@@ -30,6 +30,7 @@
     })
     ffmpeg
     vlc
+    spotifast
     (pkgs.callPackage ../../shared/gwyddion3.nix {})
 
     # PDF
