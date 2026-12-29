@@ -365,6 +365,37 @@
       else 10;
   };
 
+  # The columns of the focused workspace, see minimap.nu. More columns than
+  # slots go undrawn.
+  mapSlots = 12;
+  minimap = script "minimap" {
+    inherit barLib;
+    slots = toString mapSlots;
+    lit = "#${config.scheme.base05}";
+    dim = "#${config.scheme.base03}";
+  };
+  columnMap = {
+    type = "custom";
+    name = "map";
+    inherit (spacer) on_scroll_up on_scroll_down on_mouse_exit smooth_scroll_speed;
+    bar =
+      [
+        {
+          type = "label";
+          label = "{{watch:${minimap}}}";
+        }
+      ]
+      ++ map (n: {
+        type = "button";
+        class = "column";
+        label = "#map_${toString n}";
+        tooltip = "#map_${toString n}_tip";
+        show_if = "#map_${toString n}_shown";
+        transition_type = "none";
+        on_click = "!${niri} msg action focus-column ${toString n}";
+      }) (lib.range 1 mapSlots);
+  };
+
   bar = {
     position = "top";
     height = 30;
@@ -384,7 +415,8 @@
       })
     ];
 
-    center = [spacer];
+    # Both spacers want the same, so the map ends up between them.
+    center = [spacer columnMap (spacer // {name = "spacer-end";})];
 
     end =
       [
@@ -677,10 +709,13 @@
       color: @base03;
     }
 
-    #spacer { color: transparent; }
+    #spacer, #spacer-end { color: transparent; }
     /* A shadow, not a border: a border would take room from the bar. */
-    #spacer.watched { box-shadow: inset 0 2px @base08; }
+    #spacer.watched, #spacer-end.watched { box-shadow: inset 0 2px @base08; }
     #watched { color: @base08; }
+
+    .column { padding: 0 3px; min-height: 30px; }
+    .column:hover { background-color: @base02; }
 
     .handle label { color: @base03; }
     .handle:hover label { color: @base05; }

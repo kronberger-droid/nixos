@@ -1,7 +1,7 @@
 #!@coreutils@/bin/env -S @nu@/bin/nu -n --no-std-lib
 
 # Says when the screen is being captured: a badge naming how, and the class
-# `watched` on the spacer, whose red edge runs the width of the empty middle.
+# `watched` on the two spacers, whose red edge runs along the empty middle.
 #
 # niri reports every cast in its event stream, whichever protocol it uses. A
 # full `CastsChanged` comes first on connecting, so a restarted bar is right
@@ -27,7 +27,9 @@ def render [casts: list] {
   let live = ($casts | where is_active)
   # By session: capturing an output and the cursor is two casts of one.
   let n = ($live | get session_id | uniq | length)
-  style (if $n > 0 { "add-class" } else { "remove-class" }) spacer watched
+  for spacer in [spacer spacer-end] {
+    style (if $n > 0 { "add-class" } else { "remove-class" }) $spacer watched
+  }
   if $n == 0 {
     {text: "", class: ""}
   } else {
