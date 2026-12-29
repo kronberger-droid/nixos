@@ -74,7 +74,6 @@ in {
     # Rust drop-in for wl-copy/wl-paste, flags included (sieb's rbw picker
     # relies on --sensitive, --clear and wl-paste -n).
     wl-clipboard-rs
-    brightnessctl
     slurp
     libnotify
     lsof

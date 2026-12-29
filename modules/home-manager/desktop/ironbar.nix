@@ -109,6 +109,8 @@
       warning = toString batteryWarning;
       critical = toString batteryCritical;
     };
+    # niri's brightness keys run this one.
+    brightness = {inherit (pkgs) systemd;};
     watched = {inherit barLib;};
     claude = {
       # Written by users/claude.nix's session-status service.
