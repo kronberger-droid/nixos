@@ -61,11 +61,6 @@
   };
 
   bridge = script "bridge" {inherit barLib;};
-  drawer = script "drawer" {
-    inherit barLib;
-    # Drawers whose members open menus that must not collapse them.
-    menuDrawers = builtins.toJSON ["tray"];
-  };
   # Every bar shares this name, so popup.nu can hide popups over IPC without
   # knowing which output's bar it is.
   barName = "main";
@@ -74,31 +69,20 @@
     inherit (pkgs) ironbar;
     barHeight = toString bar.height;
   };
-  detail = script "detail" {
+  level = script "level" {
     inherit barLib;
     inherit (pkgs) wireplumber;
   };
-  # A compact module and, on its left, the label that spells its reading out
-  # while the pointer is on it; see detail.nu. Two modules, so `end` is
-  # flattened. Its hooks run before the ones the module already has: a
-  # popup module's leave is popup.nu's watcher, which can run for minutes,
-  # and the reading must not wait for it. `$$` is for the hook's shell.
-  detailed = name: m: let
-    hook = k: cmd: {${k} = lib.concatStringsSep "; " ([cmd] ++ lib.optional (m ? ${k}) m.${k});};
-  in [
-    {
-      type = "label";
-      name = "${name}-detail";
-      class = "detail";
-      label = "#${name}_detail";
-      show_if = "#${name}_hover";
-      transition_type = "slide_start";
-      transition_duration = 100;
-    }
-    (m
-      // hook "on_mouse_enter" "${detail} enter ${name} $$"
-      // hook "on_mouse_exit" "${detail} leave ${name} $$")
-  ];
+  # A built-in that shows a glyph, with its reading in the tooltip; see
+  # level.nu. Never text that slides out on hover: the right side of the bar
+  # is right-aligned, so that moved every module left of it, often out from
+  # under the pointer.
+  levelled = name: m:
+    m
+    // {
+      tooltip = "#${name}_tip";
+      on_mouse_enter = lib.concatStringsSep "; " (lib.optional (m ? on_mouse_enter) m.on_mouse_enter ++ ["${level} ${name}"]);
+    };
 
   # On every module with a popup; see popup.nu.
   popupHooks = {
@@ -135,6 +119,7 @@
       inherit (pkgs) systemd bluez;
     };
     mpris = {inherit (pkgs) playerctl;};
+    watched = {inherit barLib;};
     dnd = {
       inherit bridge;
       inherit (pkgs) mako libnotify;
@@ -207,32 +192,9 @@
     status name 0 extra
     // {label = "#${name}_text{{watch:${bridge} listen ${name} ${scriptPath name}}}";};
 
-  # Hooks every member of a drawer carries; see drawer.nu for the debounce.
-  # `id` tells the members apart, which is what keeps a quick pass over one
-  # of them from reading as a move into a sibling. `$$` orders the events.
-  hover = d: id: {
-    on_mouse_enter = "${drawer} enter ${d} ${id} $$";
-    on_mouse_exit = "${drawer} leave ${d} ${id} $$";
-  };
-  # A drawer child: shown while the drawer is open, sliding out leftward from
-  # the handle. 100ms: eww's 300ms read as lag rather than motion.
-  member = d: m:
-    m
-    // hover d (m.name or m.type)
-    // {
-      show_if = "#${d}_open";
-      transition_type = "slide_start";
-      transition_duration = 100;
-    };
-  handle = d: glyph:
-    {
-      type = "label";
-      name = "${d}-handle";
-      class = "handle";
-      label = glyph;
-      on_click_left = "${drawer} pin ${d}";
-    }
-    // hover d "handle";
+  # A status that shows only when something needs a look: its script prints
+  # no text while all is well.
+  attention = name: ms: extra: status name ms (extra // {show_if = "#${name}_shown";});
 
   sep = {
     type = "label";
@@ -277,6 +239,31 @@
       }
     ];
   };
+  # One row of the panel: glyph, name, and the reading its script pushes.
+  reading = glyph: text: name: cmd: {
+    type = "button";
+    class = "drop-row";
+    on_click = "!${cmd}";
+    tooltip = "#${name}_tip";
+    widgets = [
+      {
+        type = "label";
+        class = "dot";
+        label = glyph;
+      }
+      {
+        type = "label";
+        label = text;
+      }
+      {
+        type = "label";
+        class = "value";
+        label = "#${name}_detail";
+      }
+    ];
+  };
+  trayIcon = 18;
+
   # The VPN popup's entries, in the order its rows appear. vpn.nu gets the
   # same list and pushes each row's state dot as `vpn_dot_<n>`. An empty unit
   # is Tailscale, which vpn.nu drives through its own CLI.
@@ -315,7 +302,7 @@
   # and writes it back, and drops what lands on a held lock rather than
   # queueing it, which also paces a touchpad's far denser deltas. Unmuting
   # on scroll spares turning the volume up and hearing nothing.
-  volumeStep = dir: "${utilLinux}/bin/flock -n \"$XDG_RUNTIME_DIR/bar-volume-scroll.lock\" sh -c '${wpctl} set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%${dir} && ${wpctl} set-mute @DEFAULT_AUDIO_SINK@ 0'; ${detail} refresh volume";
+  volumeStep = dir: "${utilLinux}/bin/flock -n \"$XDG_RUNTIME_DIR/bar-volume-scroll.lock\" sh -c '${wpctl} set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%${dir} && ${wpctl} set-mute @DEFAULT_AUDIO_SINK@ 0'; ${level} volume";
 
   # waybar's battery glyphs, empty to full, spread evenly: 0-9% the first,
   # 90% and up the last. Profiles match the lowest `when` at or above the
@@ -419,30 +406,71 @@
 
     center = [spacer];
 
-    end = lib.flatten (
+    end =
       [
+        # Whatever changes width comes first. The list is right-aligned, so
+        # these grow into the empty middle and nothing right of them moves.
+        #
+        # The attention slot: each prints no text while there is nothing to
+        # say, which hides it. Their readings are always in the panel below.
+        (streamed "watched" {show_if = "#watched_shown";})
         (status "screenrec" 30000 {
           class = "mod pill";
           show_if = "#screenrec_shown";
           on_click_left = run "screenrec" "toggle";
         })
+        (attention "cpu" 5000 {on_click_left = run "tui" "monitor";})
+        (attention "ram" 5000 {on_click_left = run "tui" "monitor";})
+        (attention "temp" 5000 {on_click_left = run "tui" "monitor";})
 
-        # Toggles drawer: idle inhibit and DND behind the handle.
-        (member "toggles" (status "idle" 30000 {on_click_left = run "idle" "toggle";}))
-        (member "toggles" (status "dnd" 30000 {on_click_left = run "dnd" "toggle";}))
-        (handle "toggles" "")
+        (streamed "mpris" {
+          show_if = "#mpris_shown";
+          on_click_left = run "mpris" "toggle";
+          on_click_right = run "mpris" "next";
+        })
+        (button "mod spotify-btn" "" (scriptPath "spotify"))
+        # VPN: the toggles live in a popup.
+        {
+          type = "custom";
+          name = "vpn";
+          class = "mod";
+          tooltip = "#vpn_tip";
+          on_click_right = run "vpn" "disconnect-all";
+          inherit (popupHooks) on_mouse_enter on_mouse_exit;
+          bar = [
+            {
+              type = "button";
+              label = "󰖂#vpn_text{{15000:${run "vpn" "push"}}}";
+              on_click = "popup:toggle";
+            }
+          ];
+          popup = [
+            {
+              type = "box";
+              orientation = "v";
+              class = "dropdown";
+              widgets =
+                lib.imap0 vpnRow vpns
+                ++ [(dropRow "drop-row danger" "✕" "disconnect all" (run "vpn" "disconnect-all"))];
+            }
+          ];
+        }
         sep
 
-        (detailed "bluetooth" (status "bluetooth" 30000 {
+        (status "idle" 30000 {on_click_left = run "idle" "toggle";})
+        (status "dnd" 30000 {on_click_left = run "dnd" "toggle";})
+
+        (status "bluetooth" 30000 {
           on_click_left = run "tui" "bluetooth";
           on_click_right = run "bluetooth" "toggle";
-        }))
+        })
+        (status "network" 5000 {on_click_left = run "tui" "wifi";})
 
         # Built-in: a click opens the mixer (output, mute, mic, per-app), which
         # is also where the percentage lives; the bar shows the level as one
         # of three glyphs. The mic stays in the popup too: one format serves
         # the sink and the source label alike.
-        (detailed "volume" {
+        (levelled "volume" {
           type = "volume";
           class = "mod";
           format = "{icon}";
@@ -468,54 +496,19 @@
               icons.volume = "";
             };
           };
-          on_click_right = "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle; ${detail} refresh volume";
+          on_click_right = "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle; ${level} volume";
           on_click_middle = run "tui" "audio";
           on_scroll_up = volumeStep "+";
           on_scroll_down = volumeStep "-";
           smooth_scroll_speed = 10;
           inherit (popupHooks) on_mouse_enter on_mouse_exit;
         })
-
-        (streamed "mpris" {
-          show_if = "#mpris_shown";
-          on_click_left = run "mpris" "toggle";
-          on_click_right = run "mpris" "next";
-        })
-        sep
-        (detailed "network" (status "network" 5000 {on_click_left = run "tui" "wifi";}))
-
-        # VPN: the toggles live in a popup.
-        (detailed "vpn" {
-          type = "custom";
-          name = "vpn";
-          class = "mod";
-          tooltip = "#vpn_tip";
-          on_click_right = run "vpn" "disconnect-all";
-          inherit (popupHooks) on_mouse_enter on_mouse_exit;
-          bar = [
-            {
-              type = "button";
-              label = "󰖂#vpn_text{{15000:${run "vpn" "push"}}}";
-              on_click = "popup:toggle";
-            }
-          ];
-          popup = [
-            {
-              type = "box";
-              orientation = "v";
-              class = "dropdown";
-              widgets =
-                lib.imap0 vpnRow vpns
-                ++ [(dropRow "drop-row danger" "✕" "disconnect all" (run "vpn" "disconnect-all"))];
-            }
-          ];
-        })
         sep
       ]
       # Battery and backlight, on the hosts that have them; their trailing
       # separator with them, or a desktop would show "| |".
       ++ lib.optionals isNotebook [
-        (detailed "battery" {
+        (levelled "battery" {
           type = "battery";
           class = "mod";
           inherit (popupHooks) on_mouse_enter on_mouse_exit;
@@ -546,13 +539,13 @@
         })
         # Built-in scroll, 1% a unit: a wheel notch is 1%, and a touchpad,
         # this host's usual input, moves it by the distance swiped.
-        (detailed "brightness" {
+        (levelled "brightness" {
           type = "brightness";
           class = "mod";
           # The built-in scroll sets the level; these only reread it for the
           # label, once per notch as on the volume.
-          on_scroll_up = "${detail} refresh brightness";
-          on_scroll_down = "${detail} refresh brightness";
+          on_scroll_up = "${level} brightness";
+          on_scroll_down = "${level} brightness";
           smooth_scroll_speed = 10;
           use_default_profiles = false;
           format = "󰃠";
@@ -570,37 +563,48 @@
         sep
       ]
       ++ [
-        # Status scripts, not sys_info, which has no state class to colour
-        # with. The load is always spelled out; memory and the temperature
-        # show a glyph until their warning mark and the reading on hover.
-        (status "cpu" 5000 {on_click_left = run "tui" "monitor";})
-        (detailed "ram" (status "ram" 5000 {on_click_left = run "tui" "monitor";}))
-        # Its number moves into the text from temp.nu's warning mark up.
-        (detailed "temp" (status "temp" 5000 {}))
-        # The tray drawer's neighbours mark that the pointer left it
-        # sideways; see drawer.nu `leave`.
-        (sep // {on_mouse_enter = "${drawer} out tray $$";})
-
-        # Tray drawer: spotify button and the tray behind the handle.
-        (member "tray" (button "mod spotify-btn" "" (scriptPath "spotify")))
-        # Its menus hold the drawer open; see drawer.nu `leave`.
-        (member "tray" {
-          type = "tray";
-          icon_size = 14;
-        })
-        (handle "tray" "")
+        # The panel: the tray, and the readings the bar keeps to itself
+        # while they are fine. A popup hangs off the bar, so opening it moves
+        # nothing.
+        {
+          type = "custom";
+          name = "panel";
+          class = "handle";
+          inherit (popupHooks) on_mouse_enter on_mouse_exit;
+          bar = [
+            {
+              type = "button";
+              label = "";
+              on_click = "popup:toggle";
+            }
+          ];
+          popup = [
+            {
+              type = "box";
+              orientation = "v";
+              class = "dropdown";
+              widgets = [
+                {
+                  type = "tray";
+                  icon_size = trayIcon;
+                }
+                (reading "" "CPU" "cpu" (run "tui" "monitor"))
+                (reading "" "Memory" "ram" (run "tui" "monitor"))
+                (reading "" "Temperature" "temp" (run "tui" "monitor"))
+              ];
+            }
+          ];
+        }
 
         {
           type = "clock";
           class = "pill";
-          on_mouse_enter = "${drawer} out tray $$";
           format = "%e %b %Y %H:%M";
           disable_popup = true;
           on_click_left = run "tui" "calendar";
         }
         (button "power pill" "" (run "menu" "power"))
-      ]
-    );
+      ];
   };
 
   # Every ironvar the config reads gets a default, so nothing renders as a
@@ -621,7 +625,7 @@
   configFile =
     {
       ironvar_defaults = lib.genAttrs (lib.unique ironvarNames) (n:
-        if lib.any (s: lib.hasSuffix s n) ["_open" "_shown" "_hover"]
+        if lib.any (s: lib.hasSuffix s n) ["_shown"]
         then "false"
         else "");
     }
@@ -698,28 +702,23 @@
     }
 
     #spacer { color: transparent; }
+    /* A shadow, not a border: a border would take room from the bar. */
+    #spacer.watched { box-shadow: inset 0 2px @base08; }
+    #watched { color: @base08; }
 
-    /* The reading that slides out left of a hovered glyph: flush against
-       it, as the number sat when it was part of the module's own text. */
-    .detail {
-      padding: 0 0 0 5px;
-      margin: 0 -4px 0 5px;
-      min-height: 26px;
-    }
-
-    .handle { color: @base03; }
-    .handle:hover, .handle.pinned { color: @base05; }
+    .handle label { color: @base03; }
+    .handle:hover label { color: @base05; }
 
     #screenrec.recording { background-color: @urgent_bg; }
     #scratchpad.open { background-color: @accent_bg; }
     #scratchpad.closed { background-color: @panel_bg; }
 
     .tray .item { margin: 0 5px; }
-    /* `icon_size`, restated as a floor. The spacer squeezes both ends of the
-       bar to their minimum width, and a GtkPicture's minimum is 0. */
+    /* `icon_size` as a floor: a GtkPicture's own minimum is 0, and in the
+       bar the spacer squeezes both ends to their minimum. */
     .tray .item picture {
-      min-width: 14px;
-      min-height: 14px;
+      min-width: ${toString trayIcon}px;
+      min-height: ${toString trayIcon}px;
     }
     .tray .item:first-child { margin-left: 0; }
     .tray .item:last-child { margin-right: 0; }
@@ -812,7 +811,14 @@
     .drop-row.danger { margin-bottom: 0; }
     .drop-row:hover { background-color: @base02; }
     .drop-row .dot { margin-right: 10px; }
-    .drop-row.danger label { color: @base08; }
+    .popup .drop-row.danger label { color: @base08; }
+    /* A module's class is on its popup too, so `.handle` dims these. */
+    .popup .drop-row label { color: @base05; }
+    .popup .drop-row .value {
+      margin-left: 10px;
+      color: @base03;
+    }
+    .dropdown .tray { padding-bottom: 6px; }
 
     /* The tray's menus are GTK4 PopoverMenus, left bare by `all: unset`;
        styled as the VPN popup. Each item is a modelbutton, so hover lights

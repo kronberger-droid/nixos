@@ -8,7 +8,7 @@
 #
 #   text     the `<name>_text` ironvar, which the module's label reads
 #   tooltip  the `<name>_tip` ironvar, which its tooltip reads
-#   detail   the `<name>_detail` ironvar, for the hover label; see detail.nu
+#   detail   the `<name>_detail` ironvar, for the module's row in the panel
 #   class    swapped on the module named <name>
 #
 # plus `<name>_shown`, for `show_if` on modules that vanish when idle

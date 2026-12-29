@@ -27,7 +27,8 @@ const WATCH_FOR = 2min
 # volume popup is the big one, and one at the screen's edge is pushed in.
 const REACH = {x: 300, y: 500}
 
-# As in drawer.nu: niri is called bare, logical pixels.
+# niri is called bare, as scratchpad.nu does: this only runs inside its
+# session. Logical pixels, as the bar is laid out in.
 def cursor []: nothing -> any {
   try { ^niri msg -j cursor-position | from json | select x y } catch { null }
 }

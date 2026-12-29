@@ -8,7 +8,7 @@
 # back to the first thermal zone.
 
 const CRITICAL = 80
-# Below this the bar shows the glyph alone and the reading on hover.
+# Below this only the panel shows it.
 const WARNING = 70
 
 def package-temp []: nothing -> any {
@@ -30,8 +30,8 @@ def main [] {
     return
   }
   print ({
-    text: (if $t >= $WARNING { $"($t)°C \u{f2c9}" } else { "\u{f2c9}" })
-    detail: (if $t >= $WARNING { "" } else { $"($t)°C" })
+    text: (if $t >= $WARNING { $"($t)°C \u{f2c9}" } else { "" })
+    detail: $"($t)°C"
     tooltip: $"CPU package: ($t)°C"
     class: (if $t >= $CRITICAL { "critical" } else if $t >= $WARNING { "warning" } else { "" })
   } | to json --raw)

@@ -1,6 +1,7 @@
 #!@coreutils@/bin/env -S @nu@/bin/nu -n --no-std-lib
 
-# CPU load over all cores: the number always, coloured from WARNING up.
+# CPU load over all cores. On the bar only from WARNING up; the panel always
+# has it.
 #
 # A status script for temp.nu's reason: sys_info has no state class to
 # colour with. The load is the busy share of the jiffies counted since the
@@ -31,7 +32,8 @@ def sample []: nothing -> record {
 def report [load: float, average: float] {
   let pct = ($average | math round | into int)
   print ({
-    text: $"($pct)% \u{f2db}"
+    text: (if $pct >= $WARNING { $"($pct)% \u{f2db}" } else { "" })
+    detail: $"($pct)%"
     tooltip: $"CPU right now: ($load | math round | into int)%"
     class: (if $pct >= $CRITICAL { "critical" } else if $pct >= $WARNING { "warning" } else { "" })
   } | to json --raw)

@@ -6,6 +6,8 @@
 #   format-connected            "<bt-connected> {device_alias}"
 #   format-connected-battery    "<bt-connected> {device_alias} {battery}%"
 #
+# The battery is on the bar only from LOW down; the tooltip always has it.
+#
 # Power state comes from D-Bus, not `bluetoothctl show`, carried over from the
 # old waybar.nix: BlueZ 5.86 changed `show`'s output so the old grep never
 # matched and the toggle only ever powered on. `bluetoothctl` is still fine
@@ -16,6 +18,8 @@
 const BLUETOOTHCTL = "@bluez@/bin/bluetoothctl"
 const BUSCTL       = "@systemd@/bin/busctl"
 const BRIDGE       = "@bridge@"
+
+const LOW = 20
 
 # The adapter's object path, looked up on every call instead of assumed to be
 # hci0. When the controller resets (firmware reload, USB re-enumeration) the
@@ -70,18 +74,18 @@ def refresh [] {
 
 def status-json []: nothing -> string {
   if (not (powered?)) {
-    return ({text: "\u{f00b2}", tooltip: "Bluetooth off", detail: "off", class: "off"} | to json --raw)
+    return ({text: "\u{f00b2}", tooltip: "Bluetooth off", class: "off"} | to json --raw)
   }
 
   let devs = (connected)
 
   if ($devs | is-empty) {
-    return ({text: "\u{f00af}", tooltip: "Bluetooth on, nothing connected", detail: "on", class: "on"} | to json --raw)
+    return ({text: "\u{f00af}", tooltip: "Bluetooth on, nothing connected", class: "on"} | to json --raw)
   }
 
-  let d = ($devs | get 0)
-  let batt = (battery $d.mac)
-  let text = if $batt == null {
+  let devs = ($devs | insert batt {|d| battery $d.mac })
+  let batt = ($devs | get batt | compact | append 100 | math min)
+  let text = if $batt > $LOW {
     $"\u{f00b1}"
   } else {
     $"\u{f00b1} ($batt)%"
@@ -89,10 +93,8 @@ def status-json []: nothing -> string {
 
   {
     text: $text
-    detail: $d.alias
-    # waybar's tooltip enumerates every connected device with its address.
-    tooltip: ($devs | each {|x| $"($x.alias)\t($x.mac)" } | str join "\n")
-    class: "connected"
+    tooltip: ($devs | each {|x| if $x.batt == null { $x.alias } else { $"($x.alias): ($x.batt)%" } } | str join "\n")
+    class: (if $batt > $LOW { "connected" } else { "warning" })
   } | to json --raw
 }
 
