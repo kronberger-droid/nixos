@@ -1,12 +1,14 @@
 #!@coreutils@/bin/env -S @nu@/bin/nu -n --no-std-lib
 
 # Draws the focused workspace's columns in the bar's middle: a line per column,
-# as wide as the column is on the screen, the focused one lit.
+# as wide as the column is on the screen. A column of several windows gets two
+# lines, the first window's and one for all below it. The focused window's line
+# is lit.
 #
 # Ironbar cannot add widgets at runtime, so ironbar.nix lays out a fixed number
 # of buttons, and this fills them through ironvars: `map_<n>` is the line,
 # `map_<n>_tip` the apps in it and `map_<n>_shown` whether there is a column
-# <n>. A single column is no map, and shows nothing.
+# <n>.
 
 const SLOTS = "@slots@"
 const LIT = "@lit@"
@@ -71,14 +73,18 @@ def render []: record -> record {
   let slots = ($tiled | group-by col --to-table | sort-by {|g| $g.col | into int } | each {|g|
     let width = ($g.items | each {|w| $w.layout.tile_size.0 } | math max)
     let n = if $screen > 0 { $width / $screen * $FULL | math round | into int } else { 1 }
-    let color = if $lit in $g.items.id { $LIT } else { $DIM }
+    let line = ('' | fill --width ([$n 1] | math max) --character '━')
+    let stack = ($g.items | sort-by {|w| $w.layout.pos_in_scrolling_layout.1 })
+    let rows = ([($stack | first 1) ($stack | skip 1)] | where ($it | is-not-empty))
     {
-      text: $"<span color='($color)'>('' | fill --width ([$n 1] | math max) --character '━')</span>"
-      tip: ($g.items | sort-by {|w| $w.layout.pos_in_scrolling_layout.1 } | get app_id | str join ", ")
+      text: ($rows | each {|ws|
+        $"<span color='(if $lit in $ws.id { $LIT } else { $DIM })' line_height='0.3'>($line)</span>"
+      } | str join "\n")
+      tip: ($stack | get app_id | str join ", ")
       shown: "true"
     }
   })
-  {slots: (if ($slots | length) < 2 { [] } else { $slots | first ([($SLOTS | into int) ($slots | length)] | math min) }), lit: $lit}
+  {slots: ($slots | first ([($SLOTS | into int) ($slots | length)] | math min)), lit: $lit}
 }
 
 def main [] {

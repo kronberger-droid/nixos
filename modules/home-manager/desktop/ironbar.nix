@@ -415,8 +415,7 @@
       })
     ];
 
-    # Both spacers want the same, so the map ends up between them.
-    center = [spacer columnMap (spacer // {name = "spacer-end";})];
+    center = [spacer];
 
     end =
       [
@@ -615,6 +614,19 @@
       ];
   };
 
+  # The map is a bar of its own on top of the other. Within that one it would
+  # be centred between the two ends, which differ in width; a window that is
+  # anchored to neither side the compositor centres on the screen. Without an
+  # exclusive zone it is placed below the bar, hence the margin.
+  mapBar = {
+    name = "map-bar";
+    inherit (bar) position height;
+    anchor_to_edges = false;
+    exclusive_zone = false;
+    margin.top = -bar.height;
+    center = [columnMap];
+  };
+
   # Every ironvar the config reads gets a default, so nothing renders as a
   # literal `#name` before its first push. Read off the generated config
   # rather than listed, so a module added above cannot be missed.
@@ -628,16 +640,17 @@
     else [];
   ironvarNames =
     map builtins.head (builtins.filter builtins.isList
-      (lib.concatMap (builtins.split "#([a-z0-9_-]+)") (strings bar)));
+      (lib.concatMap (builtins.split "#([a-z0-9_-]+)") (strings [bar mapBar])));
 
-  configFile =
-    {
-      ironvar_defaults = lib.genAttrs (lib.unique ironvarNames) (n:
-        if lib.any (s: lib.hasSuffix s n) ["_shown"]
-        then "false"
-        else "");
-    }
-    // bar;
+  configFile = {
+    ironvar_defaults = lib.genAttrs (lib.unique ironvarNames) (n:
+      if lib.any (s: lib.hasSuffix s n) ["_shown"]
+      then "false"
+      else "");
+    # Several bars on one output need `monitors`, which matches by the start
+    # of the output's description. The empty string starts them all.
+    monitors."" = [bar mapBar];
+  };
 
   # Metrics carried over from the eww bar this replaced: 30px bar, 26px
   # pills, 24px workspace buttons.
@@ -709,12 +722,14 @@
       color: @base03;
     }
 
-    #spacer, #spacer-end { color: transparent; }
+    #spacer { color: transparent; }
     /* A shadow, not a border: a border would take room from the bar. */
-    #spacer.watched, #spacer-end.watched { box-shadow: inset 0 2px @base08; }
+    #spacer.watched { box-shadow: inset 0 2px @base08; }
     #watched { color: @base08; }
 
     .column { padding: 0 3px; min-height: 30px; }
+    /* A window of width 0 gets half the screen from niri. */
+    #map { min-width: 20px; }
     .column:hover { background-color: @base02; }
 
     .handle label { color: @base03; }
