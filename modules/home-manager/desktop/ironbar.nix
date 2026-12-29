@@ -738,8 +738,10 @@
     .column { padding: 0 1px; }
     .column > box { margin: 8px 0 11px; padding: 0 3px; min-height: 11px; border-radius: 4px; }
     .column label { margin: -8px 0 -11px; }
-    /* A window of width 0 gets half the screen from niri. */
-    #map { min-width: 20px; }
+    /* For an empty workspace: GTK skips the frame of a window with nothing to
+       draw, which would leave the last lines standing. One step of alpha
+       counts as something and is not visible. */
+    #map-bar #bar { min-width: 20px; background-color: rgba(0, 0, 0, 0.004); }
     .column:hover > box { background-color: @base02; }
     /* A workspace switch, see minimap.nu. The bar's edge cuts the lines off. */
     @keyframes rise-a { 0%, 25% { transform: translateY(30px); opacity: 0; } }
