@@ -105,6 +105,15 @@
     };
     mpris = {inherit (pkgs) playerctl;};
     watched = {inherit barLib;};
+    claude = {
+      inherit barLib;
+      # Written by users/claude.nix's session-status service.
+      sessions = "/home/claude/.local/state/session-status/sessions.json";
+      # The launcher that opens Claude Code in the sandbox account.
+      claude = "/etc/profiles/per-user/${config.home.username}/bin/claude";
+      needs = "#${config.scheme.base0A}";
+      failed = "#${config.scheme.base08}";
+    };
     dnd = {
       inherit bridge;
       inherit (pkgs) mako libnotify;
@@ -174,6 +183,9 @@
   # A status that shows only when something needs a look: its script prints
   # no text while all is well.
   attention = name: ms: extra: status name ms (extra // {show_if = "#${name}_shown";});
+
+  # Claude Code's own icon, from Simple Icons (CC0).
+  claudeIcon = pkgs.replaceVars ./ironbar/claude-code.svg {color = "#${config.scheme.base05}";};
 
   sep = {
     type = "label";
@@ -440,6 +452,26 @@
         (attention "temp" 5000 {on_click_left = run "tui" "monitor";})
         (attention "idle" 30000 {on_click_left = run "idle" "toggle";})
         (attention "dnd" 30000 {on_click_left = run "dnd" "toggle";})
+        {
+          type = "custom";
+          name = "claude";
+          class = "mod";
+          show_if = "#claude_shown";
+          tooltip = "#claude_tip";
+          on_click_left = run "claude" "open";
+          bar = [
+            {
+              type = "image";
+              src = "${claudeIcon}";
+              size = 16;
+            }
+            {
+              type = "label";
+              class = "dots";
+              label = "#claude_text{{5000:${bridge} poll claude ${scriptPath "claude"}}}";
+            }
+          ];
+        }
 
         (streamed "mpris" {
           show_if = "#mpris_shown";
@@ -705,6 +737,9 @@
       margin: 2px 5px;
       min-height: 26px;
     }
+    /* A picture has no width of its own and would shrink to nothing. */
+    #claude picture { min-width: 18px; min-height: 18px; }
+    #claude .dots { font-size: 9px; padding-left: 3px; }
     /* `launcher`, not `menu`: GTK4 gives every popover menu the class
        `.menu`, so a launcher named that painted the tray's menus as pills
        and greyed every item at once on hover. */

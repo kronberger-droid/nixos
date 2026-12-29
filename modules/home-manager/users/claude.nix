@@ -12,7 +12,17 @@
   lib,
   pkgs,
   ...
-}: {
+}: let
+  sessionStatus = pkgs.replaceVarsWith {
+    src = ../apps/session-status.nu;
+    replacements = {
+      inherit (pkgs) coreutils;
+      nu = pkgs.nushell;
+      claude = pkgs.claude-code-bin;
+    };
+    isExecutable = true;
+  };
+in {
   # The agent cannot edit its own guard rails: see `policySettings` in
   # apps/claude.nix.
   environment.etc."claude-code/managed-settings.json" = lib.mkIf config.security.agentSandbox.enable {
@@ -82,6 +92,17 @@
     # The language tooling only where a desktop has it in the closure
     # already.
     helix.minimal = !config.programs.niri.enable;
+
+    # Only where there is a bar to show it.
+    systemd.user.services.session-status = lib.mkIf config.programs.niri.enable {
+      Unit.Description = "List the Claude Code sessions that want attention, for the bar";
+      Service = {
+        ExecStart = "${sessionStatus} %S/session-status/sessions.json";
+        Restart = "on-failure";
+        RestartSec = 30;
+      };
+      Install.WantedBy = ["default.target"];
+    };
 
     # Everything else about Claude Code comes from claude-settings.nix, same
     # as the primary user. Only this account's CLAUDE.md gets an extra
