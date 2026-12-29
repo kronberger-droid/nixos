@@ -41,7 +41,7 @@
 
   programs = {
     # nixpkgs' module: the session, niri's user units, polkit and portals.
-    # `pkgs.niri` is the fork's build (see the niri input in flake.nix).
+    # `pkgs.niri` is a build of upstream main (see the niri input in flake.nix).
     niri = {
       enable = true;
       package = pkgs.niri;

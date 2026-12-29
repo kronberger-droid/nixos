@@ -34,15 +34,6 @@
       else "";
   in "${terminal} ${idPart}${cwdPart}${execPart}";
 
-  # Spawn on current workspace using niri's one-shot spawn rules
-  spawnOnWs = pkgs.writeShellScript "spawn-on-ws" ''
-    WS_ID=$(niri msg -j workspaces | ${pkgs.jq}/bin/jq -r '[.[] | select(.is_focused)][0].id')
-    exec niri msg action spawn --rule "open-on-workspace-id $WS_ID" -- "$@"
-  '';
-
-  # Wrap a spawn command list to pin the window to the current workspace
-  wsSpawn = cmd: ["${spawnOnWs}"] ++ cmd;
-
   # `_children` keeps them in order and repeats the node, where an attrset
   # would keep one.
   presets._children = [
@@ -469,11 +460,9 @@ in {
         # Applications
         "${modifier}+Return" = titled "Terminal" {spawn-sh = termSpawn {cwdArg = true;};};
         "${modifier}+D" = titled "Launcher" {spawn = config.sieb.commands.launcher;};
-        "${modifier}+B" = titled "Browser" {spawn = wsSpawn ["${pkgs.helium}/bin/helium"];};
+        "${modifier}+B" = titled "Browser" {spawn = ["${pkgs.helium}/bin/helium"];};
         # A second Ladybird start only hands its arguments to the running
-        # browser, which opens a tab unless told otherwise. No wsSpawn: after
-        # that handoff the window belongs to the old process, out of reach of
-        # a rule bound to this spawn.
+        # browser, which opens a tab unless told otherwise.
         "${modifier}+S" = titled "Ladybird" {spawn = ["flatpak" "run" "org.ladybird.Ladybird" "--new-window"];};
         "${modifier}+M" = titled "Claude" {
           spawn-sh = termSpawn {

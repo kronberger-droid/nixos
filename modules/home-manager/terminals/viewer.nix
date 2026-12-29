@@ -52,13 +52,9 @@
       zellij attach --create-background "$session" >/dev/null 2>&1 || true
       if [ -n "''${NIRI_SOCKET:-}" ] \
         && ! niri msg -j windows | jq -e --arg id ${appId} 'any(.[]; .app_id == $id)' >/dev/null; then
-        # One-shot rule, so this holds even before the config rule below is
-        # live: next to where you are, never focused, half the screen. The
+        # The config rule below sizes it and keeps the focus where it is. The
         # script never calls a focus action either.
-        ws=$(niri msg -j workspaces | jq -r '[.[] | select(.is_focused)][0].id')
-        niri msg action spawn \
-          --rule "open-on-workspace-id $ws; open-focused false; default-column-width { proportion 0.5; }" \
-          -- ${config.terminal.bin} ${config.terminal.appIdFlag} ${appId} \
+        niri msg action spawn -- ${config.terminal.bin} ${config.terminal.appIdFlag} ${appId} \
           ${config.terminal.execFlag} zellij attach "$session"
       fi
 

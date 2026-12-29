@@ -105,11 +105,10 @@
     };
     # `latest` tracks the newest release tag rather than main.
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
-    # My fork's `main`: upstream plus the spawn rules and the `CursorPosition`
-    # request. Go back to `github:niri-wm/niri` once both are merged there.
-    # Not niri-flake: its separate build recipe drifts from niri and nixpkgs.
+    # Upstream main, not niri-flake: its separate build recipe drifts from niri
+    # and nixpkgs.
     niri = {
-      url = "github:kronberger-droid/niri";
+      url = "github:niri-wm/niri";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # What nixpkgs' `services.oo7` still lacks;
