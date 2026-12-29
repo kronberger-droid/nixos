@@ -7,9 +7,9 @@
 
   # Spotifast plays through Spotify's Soloist, which it runs as a child, so
   # this host is a Connect device for as long as it runs. Hence at login and
-  # in the tray; the bar's button shows and hides the window (ironbar's
-  # spotify.nu). A unit rather than Spotifast's own "Start with your
-  # computer", which writes an autostart entry outside this config.
+  # in the tray, whose icon opens the window. A unit rather than Spotifast's
+  # own "Start with your computer", which writes an autostart entry outside
+  # this config.
   #
   # Pairing Soloist, once per host, needs mDNS on the LAN, which the firewall
   # drops even between two programs on this machine: multicast sent out of

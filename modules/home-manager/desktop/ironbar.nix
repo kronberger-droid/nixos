@@ -149,9 +149,6 @@
       inherit barLib;
       inherit (pkgs) zellij;
     };
-    spotify = {
-      inherit (pkgs) spotifast systemd;
-    };
     tui = {
       inherit barLib;
       dropkitten = dropkittenPkg;
@@ -428,7 +425,6 @@
           on_click_left = run "mpris" "toggle";
           on_click_right = run "mpris" "next";
         })
-        (button "mod spotify-btn" "" (scriptPath "spotify"))
         # VPN: the toggles live in a popup.
         {
           type = "custom";
@@ -517,16 +513,16 @@
           format = lib.last batteryGlyphs;
           profiles =
             lib.listToAttrs (map (b:
-              lib.nameValuePair b.name {
-                when = {
-                  percent = b.at;
-                  charging = false;
-                };
-                format =
-                  lib.optionalString (!lib.hasPrefix "level" b.name) "{percentage}% "
-                  + builtins.elemAt batteryGlyphs b.glyph;
-              })
-            batteryBands)
+                lib.nameValuePair b.name {
+                  when = {
+                    percent = b.at;
+                    charging = false;
+                  };
+                  format =
+                    lib.optionalString (!lib.hasPrefix "level" b.name) "{percentage}% "
+                    + builtins.elemAt batteryGlyphs b.glyph;
+                })
+              batteryBands)
             // {
               charging = {
                 when = {
@@ -726,7 +722,6 @@
     .critical, .critical label { color: @base08; }
     #bluetooth.off, #vpn.disconnected label { color: @base03; }
     .warning, .warning label { color: @base0A; }
-    .spotify-btn label { color: @base0B; }
 
     /* 3px: the group is centred around its 24px buttons, like the pills. */
     .workspaces {
