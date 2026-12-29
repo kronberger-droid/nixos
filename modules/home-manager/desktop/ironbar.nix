@@ -730,7 +730,11 @@
     .column { padding: 0 3px; min-height: 30px; }
     /* A window of width 0 gets half the screen from niri. */
     #map { min-width: 20px; }
-    .column:hover { background-color: @base02; }
+    /* Drawn as an image, so that it hugs the lines while the button, and what
+       takes the click, stays as tall as the bar. */
+    .column:hover {
+      background: linear-gradient(@base02, @base02) center 8px / 100% 11px no-repeat;
+    }
     /* A workspace switch, see minimap.nu. The bar's edge cuts the lines off. */
     @keyframes rise-a { 0%, 25% { transform: translateY(30px); opacity: 0; } }
     @keyframes rise-b { 0%, 25% { transform: translateY(30px); opacity: 0; } }
