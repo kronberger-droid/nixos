@@ -28,10 +28,7 @@ def render [line: string]: nothing -> string {
   # waybar piped through `sd '[Cc]hromium|chrome' 'Brave'`, from when Brave was the browser; nushell's own
   # replace does it without the extra dependency, as the other nu ports of
   # waybar's helpers do.
-  # spotify-player hardcodes its MPRIS bus name with no config option.
-  let name = ($player
-    | str replace --all --regex '[Cc]hromium|chrome' 'Helium'
-    | str replace --regex '^spotify_player$' 'spotify')
+  let name = ($player | str replace --all --regex '[Cc]hromium|chrome' 'Helium')
 
   # waybar-mpris shows --play while playing and --pause otherwise.
   let symbol = if $status == "Playing" { "" } else { "" }

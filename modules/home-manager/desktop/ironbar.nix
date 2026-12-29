@@ -165,10 +165,7 @@
       inherit (pkgs) zellij;
     };
     spotify = {
-      inherit barLib;
-      inherit (pkgs) systemd;
-      spotifyPlayer = lib.getExe config.programs.spotify-player.package;
-      spotifyDevice = config.programs.spotify-player.settings.device.name;
+      inherit (pkgs) spotifast systemd;
     };
     tui = {
       inherit barLib;

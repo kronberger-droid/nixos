@@ -140,9 +140,9 @@
       max-height = 860;
     }
 
-    # spotify_player popup (right-side panel)
+    # Spotifast (right-side panel)
     {
-      match._props.app-id = "^spotify_popup$";
+      match._props.app-id = "^spotifast$";
       open-floating = true;
       default-column-width.proportion = 0.45;
       default-window-height.proportion = 1.0;
@@ -368,7 +368,7 @@ in {
         };
 
         # Drop shadow — mainly adds depth where floating windows
-        # (scratchpad, spotify, dialogs) overlap the tiled strip.
+        # (scratchpad, spotifast, dialogs) overlap the tiled strip.
         shadow.on = {};
       };
 
