@@ -30,7 +30,7 @@ file that is not staged does not exist as far as the build is concerned.
 `.githooks/pre-commit` runs the format and parse checks on staged files. It is
 wired through `core.hooksPath`, which lives in `.git/config`, so a fresh clone
 needs one `nix develop`, which sets it. That shell also brings `alejandra`,
-`nil` and `deploy` where the system lacks them. To load it on entering the
+`nil`, `deploy` and `nu` where the system lacks them. To load it on entering the
 repo: `'use flake' | save .envrc; direnv allow`.
 
 ## Switching a workstation

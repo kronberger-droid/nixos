@@ -436,8 +436,8 @@
         }
     );
 
-    # `default` is for work on this repo. `agent` is the
-    # environment unattended agents run in, for trying a prompt by hand:
+    # `default` is for work on this repo. `agent` is the environment unattended
+    # agents run in, for trying a prompt by hand:
     # `nix develop .#agent --ignore-environment`.
     devShells = nixpkgs.lib.genAttrs [x86System] (system: let
       pkgs = import nixpkgs {
@@ -445,10 +445,9 @@
         overlays = commonOverlays system;
         config.allowUnfree = true;
       };
-      # From plain nixpkgs, thus always cached, and the system's own store
-      # paths where a host has them. Not nushell: ours is in no cache, and the
-      # hook does without it.
-      tools = with nixpkgs.legacyPackages.${system}; [alejandra nil deploy-rs];
+      # The system's own store paths where a host has them, and downloads
+      # elsewhere.
+      tools = with pkgs; [alejandra nil deploy-rs nushell];
     in {
       # The tools go last on PATH and mkShell's own GNU ones not at all, so
       # that everything the system has comes from the system. `nix_saved_PATH`
