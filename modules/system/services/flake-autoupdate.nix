@@ -14,9 +14,9 @@
   # One entry per flake the job maintains. `build` attributes are built for
   # real and get a closure diff and a CVE scan; `eval` attributes are only
   # instantiated. droid's activationPackage is eval-only, since building it
-  # would run its aarch64 bits under qemu. Its nushell is cross-compiled from
-  # x86_64 (droidNushellOverlay in flake.nix), so that one is built: a bump
-  # then waits in this store, and the phone's next switch only copies it.
+  # would run its aarch64 bits under qemu. Its nushell only gets unpacked and
+  # patched, so that one is built: a bump then waits in this store, and the
+  # phone's next switch only copies it.
   repos = [
     {
       name = "nixos";

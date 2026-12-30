@@ -55,10 +55,11 @@ def main [n: int, repo: string = "nushell/nushell"] {
     }
     print $"worktree: ($wt) at (^git -C $wt log -1 '--format=%h %s' | str trim)"
 
-    # The nu running this script is the installed one, which is upstream main (flake input nushell).
+    # The nu running this script is the installed one, a nightly of upstream main (flake input
+    # nushell). Its commit_hash is nushell/nightly's version bump, thus not in this clone.
     let main_sha = ^git -C $src rev-parse --short=9 upstream/main | str trim
     let v = version
-    print $"before: ($nu.current-exe) ($v.version) commit ($v.commit_hash | str substring 0..8), upstream main is ($main_sha)"
+    print $"before: ($nu.current-exe) ($v.version), upstream main is ($main_sha)"
     if $repo != "nushell/nushell" { return }
 
     let target = $wt | path join target

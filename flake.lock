@@ -399,22 +399,6 @@
         "type": "github"
       }
     },
-    "naersk": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795515138,
-        "narHash": "sha256-h24Pj3Beqf5DhxwLZ0Bvs60rPfcfH8gY2py2++m/uUs=",
-        "owner": "nix-community",
-        "repo": "naersk",
-        "rev": "16019d3366f609c2fe854f37c7adc62b35090ff2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "naersk",
-        "type": "github"
-      }
-    },
     "niri": {
       "inputs": {
         "nixpkgs": [
@@ -775,25 +759,22 @@
     },
     "nushell": {
       "inputs": {
-        "naersk": "naersk",
         "nixpkgs": [
           "nixpkgs"
-        ],
-        "rust-overlay": [
-          "rust-overlay"
         ]
       },
       "locked": {
-        "lastModified": 1798585905,
-        "narHash": "sha256-DL/fyKa6GloaFdKLkCv7Z8szz7Slf7ivZfdktcdEzQM=",
+        "lastModified": 1798638007,
+        "narHash": "sha256-gvas7xwD/Q8jokgmQKH/v5bgJXG/wYZUcwYFdSa6DQ8=",
         "owner": "nushell",
-        "repo": "nushell",
-        "rev": "4c7459c247af17540af364dae4c0219a3502a95e",
+        "repo": "nightly",
+        "rev": "c9d5070bbbc20fb37ae25637442f6362213634a5",
         "type": "github"
       },
       "original": {
         "owner": "nushell",
-        "repo": "nushell",
+        "ref": "nix",
+        "repo": "nightly",
         "type": "github"
       }
     },

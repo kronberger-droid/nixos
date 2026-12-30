@@ -13,8 +13,8 @@ when_to_use: >-
 # Nushell
 
 Martin scripts in Nushell, not Python. The Bash tool runs bash, so every nu
-snippet goes through `nu`. Nu moves fast and this machine runs a build of
-upstream main (flake input `nushell`, no ref), so old tutorials and your
+snippet goes through `nu`. Nu moves fast and this machine runs a nightly
+of upstream main (flake input `nushell`), so old tutorials and your
 memory are unreliable. When a flag is in doubt, run `nu -n -c 'help <cmd>'`.
 
 ## Where to look

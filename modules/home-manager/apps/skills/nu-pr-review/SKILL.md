@@ -26,7 +26,7 @@ Done when you can say: the head sha, what the PR claims to fix (and the issue it
 Both run in the background while you do step 3. In one message:
 
 - Invoke the `code-review` skill: `skill: code-review`, `args: <PR URL>`, with neither `--comment` nor `--fix`. It runs on every review, even when step 1 already points at the answer, unless it ran on this PR earlier in this conversation.
-- Run `nu -n $S/pr_worktree.nu $N $R` with `run_in_background`: it checks the head out in `<clone>/.claude/worktrees/pr_$N` (`~/Projects/rust/nushell` or `~/Projects/rust/nu_scripts`), builds it on a cloned target (nu_scripts needs no build), and prints the branch binary and the "before" one, the installed `nu` (upstream main), with its commit next to main's. Call both by full path: a bare `nu` is the installed main build, not the branch. Exit 3 means the worktree has local changes: ask the user.
+- Run `nu -n $S/pr_worktree.nu $N $R` with `run_in_background`: it checks the head out in `<clone>/.claude/worktrees/pr_$N` (`~/Projects/rust/nushell` or `~/Projects/rust/nu_scripts`), builds it on a cloned target (nu_scripts needs no build), and prints the branch binary and the "before" one, the installed `nu` (a nightly of upstream main), with its version next to the commit of main's. Call both by full path: a bare `nu` is the installed nightly, not the branch. Exit 3 means the worktree has local changes: ask the user.
 
 The worktree is for reading and probing: no commits, nothing pushed.
 

@@ -138,12 +138,15 @@
       url = "github:serokell/deploy-rs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # nushell from upstream main, since nixpkgs only carries releases. See
-    # modules/shared/nushell-overlay.nix.
+    # nushell from the nightly release archives, since nixpkgs only carries
+    # releases. Nothing is compiled, the binaries are patched against our
+    # nixpkgs. Only the newest ten nightlies are kept, so a lock older than
+    # that builds only where the store or harmonia still has it. To run a
+    # branch, use the source flake (github:nushell/nushell), whose overlay is
+    # in the history of modules/shared/nushell-overlay.nix.
     nushell = {
-      url = "github:nushell/nushell";
+      url = "github:nushell/nightly/nix";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.rust-overlay.follows = "rust-overlay";
     };
     # Personal site. docs/homeserver.md says how to publish a change.
     website = {
@@ -179,7 +182,8 @@
     commonOverlays = system:
       baseOverlays system
       ++ [
-        (import ./modules/shared/nushell-overlay.nix inputs)
+        # `nushell` and its in-tree `nushellPlugins`.
+        inputs.nushell.overlays.default
         (import ./modules/shared/backports-overlay.nix)
       ];
 
@@ -296,14 +300,10 @@
     };
     armSystem = "aarch64-linux";
 
-    # Cross-compiled from x86_64: nothing caches an aarch64 build of nushell
-    # main, and a native one takes hours under qemu on the homeserver.
-    droidNushellOverlay = _final: _prev: {
-      inherit (import nixpkgs {
-        localSystem = x86System;
-        crossSystem = armSystem;
-        overlays = [(import ./modules/shared/nushell-overlay.nix inputs)];
-      }) nushell;
+    # Only the shell: droid runs no plugins, and its prompt is starship (see
+    # `hasGstat` in modules/home-manager/shell/nushell.nix).
+    droidNushellOverlay = final: prev: {
+      inherit (inputs.nushell.overlays.default final prev) nushell;
     };
   in {
     nixosConfigurations = {
