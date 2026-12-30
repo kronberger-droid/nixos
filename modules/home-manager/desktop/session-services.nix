@@ -2,7 +2,6 @@
   config,
   pkgs,
   lib,
-  isNotebook,
   hasAccelerometer,
   osConfig ? null,
   ...
@@ -75,7 +74,6 @@ in {
     # Rust drop-in for wl-copy/wl-paste, flags included (sieb's rbw picker
     # relies on --sensitive, --clear and wl-paste -n).
     wl-clipboard-rs
-    brightnessctl
     slurp
     libnotify
     lsof
@@ -115,11 +113,6 @@ in {
         invisible = 1;
       };
     };
-  };
-
-  # ── Batsignal ───────────────────────────────────────────────────
-  services.batsignal = {
-    enable = isNotebook;
   };
 
   # ── Swayidle ────────────────────────────────────────────────────

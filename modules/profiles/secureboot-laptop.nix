@@ -56,6 +56,5 @@
     ];
   };
 
-  # brightnessctl comes from power-management.nix with the other laptop tools.
   environment.systemPackages = [pkgs.dmidecode];
 }

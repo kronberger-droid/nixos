@@ -677,8 +677,8 @@ in {
         "XF86AudioLowerVolume" = hardwareKey {spawn = ["${pkgs.wireplumber}/bin/wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "0.1-"];};
         "XF86AudioMute" = hardwareKey {spawn = ["${pkgs.wireplumber}/bin/wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"];};
         "XF86AudioMicMute" = hardwareKey {spawn = ["${pkgs.wireplumber}/bin/wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"];};
-        "XF86MonBrightnessUp" = hardwareKey {spawn = ["${pkgs.brightnessctl}/bin/brightnessctl" "--class=backlight" "set" "+10%"];};
-        "XF86MonBrightnessDown" = hardwareKey {spawn = ["${pkgs.brightnessctl}/bin/brightnessctl" "--class=backlight" "set" "10%-"];};
+        "XF86MonBrightnessUp" = hardwareKey {spawn = ["${config.xdg.configHome}/ironbar/scripts/brightness" "up"];};
+        "XF86MonBrightnessDown" = hardwareKey {spawn = ["${config.xdg.configHome}/ironbar/scripts/brightness" "down"];};
 
         # Media
         "XF86AudioNext" = hardwareKey {spawn = ["${pkgs.playerctl}/bin/playerctl" "next"];};

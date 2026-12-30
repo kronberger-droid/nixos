@@ -104,6 +104,13 @@
       inherit (pkgs) systemd bluez;
     };
     mpris = {inherit (pkgs) playerctl;};
+    battery = {
+      inherit (pkgs) mako libnotify;
+      warning = toString batteryWarning;
+      critical = toString batteryCritical;
+    };
+    # niri's brightness keys run this one.
+    brightness = {inherit (pkgs) systemd;};
     watched = {inherit barLib;};
     claude = {
       # Written by users/claude.nix's session-status service.
@@ -301,6 +308,9 @@
   # false`, or charging at 10% would match the 15% profile before the
   # charging one.
   batteryGlyphs = ["󱃍" "󰁺" "󰁼" "󰁽" "󰁾" "󰁿" "󰂀" "󰂁" "󰂂" "󰁹"];
+  # battery.nu notifies at the same two levels.
+  batteryWarning = 30;
+  batteryCritical = 15;
   batteryBands =
     [
       {
@@ -310,7 +320,7 @@
       }
       {
         name = "critical-1";
-        at = 15;
+        at = batteryCritical;
         glyph = 1;
       }
       {
@@ -325,7 +335,7 @@
       }
       {
         name = "warning-3";
-        at = 30;
+        at = batteryWarning;
         glyph = 3;
       }
     ]
@@ -981,6 +991,21 @@ in {
         lib.mapAttrsToList (n: v: "${n}=${v}")
         (lib.filterAttrs (_: v: v != null) config.wayland.windowManager.niri.settings.environment);
       Restart = "on-failure";
+    };
+    Install.WantedBy = ["graphical-session.target"];
+  };
+
+  systemd.user.services.battery = lib.mkIf isNotebook {
+    Unit = {
+      Description = "Low battery notifications";
+      After = ["graphical-session.target"];
+      PartOf = ["graphical-session.target"];
+    };
+    Service = {
+      # The store path, so a changed script restarts the unit.
+      ExecStart = "${script "battery" scripts.battery}";
+      Restart = "on-failure";
+      RestartSec = 5;
     };
     Install.WantedBy = ["graphical-session.target"];
   };
