@@ -58,12 +58,16 @@ def apply [event: record]: record -> any {
   }
 }
 
-# A line of `n` characters, as up to three dashes with a hairline between them.
+# A line of `n` characters with breaks in it, as wide and as thick as an
+# unbroken one. A half dash takes the room of a whole one, thus next to one it
+# leaves a gap. Two characters have room for one gap only, and one for none:
+# there the double dash comes closest.
 def broken [n: int]: nothing -> string {
-  let side = ([1 ($n / 3 | math round)] | math max)
-  [$side ($n - 2 * $side) $side] | where $it > 0
-  | each {|len| '' | fill --width $len --character '━' }
-  | str join "<span size='3pt'> </span>"
+  if $n <= 1 { return "╍" }
+  if $n == 2 { return "╸━" }
+  let side = ($n / 3 | math round)
+  let dashes = {|len| '' | fill --width $len --character '━' }
+  $"(do $dashes ($side - 1))╸(do $dashes ($n - 2 * $side))╺(do $dashes ($side - 1))"
 }
 
 # The lines to draw, one record per slot, and the window that is lit.
