@@ -59,7 +59,6 @@
 
     # Network cli
     nmap
-    wirelesstools
     # dig, host, nslookup. Handy for checking that a Cloudflare-proxied record
     # actually resolves — a proxied CNAME answers with Cloudflare's anycast A
     # records rather than the CNAME itself, which is easy to misread without it.
@@ -74,7 +73,6 @@
     # Data cli
     usbutils
     exfat
-    popsicle
 
     # Diagnostics
     lm_sensors
@@ -89,6 +87,5 @@
 
     # Others
     nixpkgs-review
-    woeusb
   ];
 }

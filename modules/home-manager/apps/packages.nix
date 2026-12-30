@@ -47,7 +47,6 @@
     sshfs # mount remote SFTP/SSH dirs locally (see sftp-mount in nushell)
 
     # System
-    ltunify
     bluetui
     wiremix
     # The bar clock's dropdown TUI. Listed here as well as in the script's

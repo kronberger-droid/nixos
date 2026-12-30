@@ -76,8 +76,6 @@ in {
     wl-clipboard-rs
     slurp
     libnotify
-    lsof
-    libinput
 
     # Session services (swayidle, wpaperd and xdg-user-dirs come with their
     # own modules: services.swayidle, services.wpaperd, xdg.userDirs)
