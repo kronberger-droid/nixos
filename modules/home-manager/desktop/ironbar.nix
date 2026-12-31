@@ -541,7 +541,7 @@
         volumeModule
       ]
       # Battery and backlight, on the hosts that have them, in one group with
-      # the volume. The separator after the group is there on every host.
+      # the volume.
       ++ lib.optionals isNotebook [
         (attention "charge" 10000 {on_click_left = run "tui" "monitor";})
         # Built-in scroll, 1% a unit: a wheel notch is 1%, and a touchpad,
@@ -569,7 +569,6 @@
         })
       ]
       ++ [
-        sep
         # The panel: the tray, and the readings the bar keeps to itself
         # while they are fine. A popup hangs off the bar, so opening it moves
         # nothing.
