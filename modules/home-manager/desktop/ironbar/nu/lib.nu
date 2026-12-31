@@ -82,3 +82,12 @@ export def volume-tip [v: any]: nothing -> string {
   if $v == null { return "No output" }
   $"Volume: ($v.pct)%(if $v.muted { ', muted' })"
 }
+
+# The pid's parent, or 0 once the process is gone. The name in the second
+# field may hold spaces and brackets itself, so the fields are counted from its
+# last closing one.
+export def parent [pid: int]: nothing -> int {
+  try {
+    open --raw $"/proc/($pid)/stat" | str replace -r '(?s)^.*\) ' '' | split row " " | get 1 | into int
+  } catch { 0 }
+}

@@ -15,6 +15,8 @@ const NOTIFY_SEND = "@libnotify@/bin/notify-send"
 const NEEDS = "@needs@"
 const FAILED = "@failed@"
 
+use "@barLib@" *
+
 # Older than this, the writer is gone and the list says nothing.
 const STALE = 90sec
 
@@ -70,14 +72,6 @@ def claude-windows [windows: list]: nothing -> list {
     $pid
   })
   $windows | where pid in $found
-}
-
-# 0 once the process is gone. The name in the second field may hold spaces and
-# brackets itself, so the fields are counted from its last closing one.
-def parent [pid: int]: nothing -> int {
-  try {
-    open --raw $"/proc/($pid)/stat" | str replace -r '(?s)^.*\) ' '' | split row " " | get 1 | into int
-  } catch { 0 }
 }
 
 # Focuses the closest Claude window other than the focused one: by column on

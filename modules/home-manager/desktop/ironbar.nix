@@ -100,7 +100,10 @@
       inherit bridge;
       inherit (pkgs) systemd bluez;
     };
-    mpris = {inherit (pkgs) playerctl;};
+    mpris = {
+      inherit barLib;
+      inherit (pkgs) playerctl systemd;
+    };
     volume_level = {
       inherit barLib;
       inherit (pkgs) pulseaudio;
@@ -114,6 +117,7 @@
     brightness = {inherit (pkgs) systemd;};
     watched = {inherit barLib;};
     claude = {
+      inherit barLib;
       # Written by users/claude.nix's session-status service.
       sessions = "/home/claude/.local/state/session-status/sessions.json";
       inherit (pkgs) libnotify;
@@ -489,6 +493,7 @@
           show_if = "#mpris_shown";
           on_click_left = run "mpris" "toggle";
           on_click_right = run "mpris" "next";
+          on_click_middle = run "mpris" "focus";
         })
         # VPN: the toggles live in a popup.
         {
