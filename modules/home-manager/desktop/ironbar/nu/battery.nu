@@ -17,7 +17,7 @@ const NOTIFY_SEND = "@libnotify@/bin/notify-send"
 const SUPPLIES = "/sys/class/power_supply"
 const POLL     = 1min
 
-# Highest first. ironbar.nix colours the bar with the first two.
+# Highest first. charge.nu colours the bar with the first two.
 const LEVELS = [
   {at: "@warning@", urgency: "normal", title: "Battery low"}
   {at: "@critical@", urgency: "critical", title: "Battery critical"}

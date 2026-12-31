@@ -3,8 +3,8 @@
 # The reading behind a built-in's glyph, for its tooltip.
 #
 # The status scripts push theirs through the bridge. The built-ins (volume,
-# brightness, battery) have no script, so this reads the level and sets
-# `<name>_tip`: on entry, and again after a scroll or a click changes it.
+# brightness) have no script, so this reads the level and sets `<name>_tip`:
+# on entry, and again after a scroll or a click changes it.
 #
 #   level <name>
 
@@ -21,19 +21,10 @@ def brightness []: nothing -> string {
   if $max == 0 { "No backlight" } else { $"Brightness: (($now * 100 / $max) | math round | into int)%" }
 }
 
-def battery []: nothing -> string {
-  let dir = (glob /sys/class/power_supply/BAT* | get 0?)
-  if $dir == null { return "No battery" }
-  let pct = (open --raw ($dir | path join capacity) | str trim)
-  let status = (open --raw ($dir | path join status) | str trim | str lowercase)
-  $"Battery: ($pct)%, ($status)"
-}
-
 def main [name: string] {
   let tip = match $name {
     "volume" => (volume-tip (read-volume))
     "brightness" => (brightness)
-    "battery" => (battery)
     _ => { error make {msg: $"unknown level: ($name)"} }
   }
   set-var $"($name)_tip" $tip

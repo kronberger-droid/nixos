@@ -113,6 +113,10 @@
       warning = toString batteryWarning;
       critical = toString batteryCritical;
     };
+    charge = {
+      warning = toString batteryWarning;
+      critical = toString batteryCritical;
+    };
     # niri's brightness keys run this one.
     brightness = {inherit (pkgs) systemd;};
     watched = {inherit barLib;};
@@ -341,51 +345,9 @@
     smooth_scroll_speed = 10;
   };
 
-  # waybar's battery glyphs, empty to full, spread evenly: 0-9% the first,
-  # 90% and up the last. Profiles match the lowest `when` at or above the
-  # charge and tag the module `profile-<name>` (not the docs'
-  # `.battery.<threshold>`), so the warning (30%) and critical (15%) bands
-  # get profiles of their own. Every discharge profile says `charging =
-  # false`, or charging at 10% would match the 15% profile before the
-  # charging one.
-  batteryGlyphs = ["󱃍" "󰁺" "󰁼" "󰁽" "󰁾" "󰁿" "󰂀" "󰂁" "󰂂" "󰁹"];
-  # battery.nu notifies at the same two levels.
+  # battery.nu notifies at these, charge.nu shows and colours the bar's reading.
   batteryWarning = 30;
   batteryCritical = 15;
-  batteryBands =
-    [
-      {
-        name = "critical-0";
-        at = 9;
-        glyph = 0;
-      }
-      {
-        name = "critical-1";
-        at = batteryCritical;
-        glyph = 1;
-      }
-      {
-        name = "warning-1";
-        at = 19;
-        glyph = 1;
-      }
-      {
-        name = "warning-2";
-        at = 29;
-        glyph = 2;
-      }
-      {
-        name = "warning-3";
-        at = batteryWarning;
-        glyph = 3;
-      }
-    ]
-    ++ map (g: {
-      name = "level-${toString g}";
-      at = g * 10 + 9;
-      glyph = g;
-    }) (lib.range 3 8);
-  batteryClasses = kind: map (b: ".battery.profile-${b.name}") (lib.filter (b: lib.hasPrefix kind b.name) batteryBands);
 
   # The bar has no scroll hook of its own, only its modules do, and ironbar
   # never lets one expand. So the middle is a module: a label far wider than
@@ -581,34 +543,7 @@
       # Battery and backlight, on the hosts that have them, in one group with
       # the volume. The separator after the group is there on every host.
       ++ lib.optionals isNotebook [
-        (levelled "battery" {
-          type = "battery";
-          class = "mod";
-          show_icon = false;
-          use_default_profiles = false;
-          format = lib.last batteryGlyphs;
-          profiles =
-            lib.listToAttrs (map (b:
-                lib.nameValuePair b.name {
-                  when = {
-                    percent = b.at;
-                    charging = false;
-                  };
-                  format =
-                    lib.optionalString (!lib.hasPrefix "level" b.name) "{percentage}% "
-                    + builtins.elemAt batteryGlyphs b.glyph;
-                })
-              batteryBands)
-            // {
-              charging = {
-                when = {
-                  percent = 100;
-                  charging = true;
-                };
-                format = "{percentage}% 󰂄";
-              };
-            };
-        })
+        (attention "charge" 10000 {on_click_left = run "tui" "monitor";})
         # Built-in scroll, 1% a unit: a wheel notch is 1%, and a touchpad,
         # this host's usual input, moves it by the distance swiped.
         (levelled "brightness" {
@@ -656,17 +591,21 @@
               type = "box";
               orientation = "v";
               class = "dropdown";
-              widgets = [
-                {
-                  type = "tray";
-                  icon_size = trayIcon;
-                }
-                (reading "" "CPU" "cpu" (run "tui" "monitor"))
-                (reading "" "Memory" "ram" (run "tui" "monitor"))
-                (reading "" "Temperature" "temp" (run "tui" "monitor"))
-                (reading "" "Stay awake" "idle" (run "idle" "toggle"))
-                (reading "" "Do not disturb" "dnd" (run "dnd" "toggle"))
-              ];
+              widgets =
+                [
+                  {
+                    type = "tray";
+                    icon_size = trayIcon;
+                  }
+                ]
+                ++ lib.optional isNotebook (reading "󰁹" "Battery" "charge" (run "tui" "monitor"))
+                ++ [
+                  (reading "" "CPU" "cpu" (run "tui" "monitor"))
+                  (reading "" "Memory" "ram" (run "tui" "monitor"))
+                  (reading "" "Temperature" "temp" (run "tui" "monitor"))
+                  (reading "" "Stay awake" "idle" (run "idle" "toggle"))
+                  (reading "" "Do not disturb" "dnd" (run "dnd" "toggle"))
+                ];
             }
           ];
         }
@@ -752,7 +691,7 @@
     }
 
     /* Flat modules, no background. */
-    .mod, .tray, .battery {
+    .mod, .tray {
       padding: 0 5px;
       margin: 0 5px;
       min-height: 26px;
@@ -895,9 +834,6 @@
     .popup-volume .btn-mute:checked label { color: @base03; }
     .popup-volume .apps-box .title { color: @base03; }
 
-
-    ${lib.concatMapStringsSep ", " (c: "${c} label") (batteryClasses "critical")} { color: @base08; }
-    ${lib.concatMapStringsSep ", " (c: "${c} label") (batteryClasses "warning")} { color: @base0A; }
 
     /* GTK4 gives the tooltip node `.background` too, and a class outranks
        a bare `tooltip`, so the transparent rule above won wherever this
