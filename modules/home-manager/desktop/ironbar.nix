@@ -620,10 +620,12 @@
         {
           type = "custom";
           name = "panel";
-          class = "handle";
           bar = [
             {
               type = "button";
+              # On the button, not the module: only the button takes the
+              # click, and its padding is most of the target.
+              class = "handle";
               label = "";
               on_click = "popup:toggle";
             }
@@ -729,11 +731,13 @@
     }
 
     /* Flat modules, no background. */
-    .mod, .tray, .battery, .handle {
+    .mod, .tray, .battery {
       padding: 0 5px;
       margin: 0 5px;
       min-height: 26px;
     }
+    /* As wide as those, but all of it takes the click. */
+    .handle { padding: 0 10px; }
 
     /* Rounded pills: a 26px pill centred in the 30px bar. ironbar stretches
        every module to the bar's height and GTK CSS has no valign, so the 2px
