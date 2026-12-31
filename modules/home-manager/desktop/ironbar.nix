@@ -577,10 +577,9 @@
             transition_type = "none";
           })
         volumeModule
-        sep
       ]
-      # Battery and backlight, on the hosts that have them; their trailing
-      # separator with them, or a desktop would show "| |".
+      # Battery and backlight, on the hosts that have them, in one group with
+      # the volume. The separator after the group is there on every host.
       ++ lib.optionals isNotebook [
         (levelled "battery" {
           type = "battery";
@@ -633,9 +632,9 @@
             };
           };
         })
-        sep
       ]
       ++ [
+        sep
         # The panel: the tray, and the readings the bar keeps to itself
         # while they are fine. A popup hangs off the bar, so opening it moves
         # nothing.
