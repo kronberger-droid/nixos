@@ -9,6 +9,7 @@ const TERMINAL        = "@terminalBin@"
 const TERM_APPID_FLAG = "@terminalAppIdFlag@"
 const TERM_EXEC_FLAG  = "@terminalExecFlag@"
 const IRONBAR         = "@ironbar@/bin/ironbar"
+const WPCTL           = "@wireplumber@/bin/wpctl"
 
 # Runs `cmd` in a session of its own and returns at once. Nushell has no `&`,
 # and its `job spawn` runs in a thread of *this* process, so anything started
@@ -64,4 +65,20 @@ export def pid-after [a: int, b: int]: nothing -> bool {
   let max = (open --raw /proc/sys/kernel/pid_max | str trim | into int)
   let ahead = (($a - $b + $max) mod $max)
   $ahead > 0 and $ahead < ($max // 2)
+}
+
+# The default sink's level, or null without one.
+export def read-volume []: nothing -> any {
+  # Not spelled out: replaceVars would take the literal for a placeholder.
+  let sink = (["@" "DEFAULT_AUDIO_SINK" "@"] | str join)
+  # "Volume: 0.45 [MUTED]"
+  let out = (^$WPCTL get-volume $sink | complete).stdout
+  let v = ($out | parse --regex 'Volume: (?<v>[\d.]+)' | get 0?.v?)
+  if $v == null { return null }
+  {pct: (($v | into float) * 100 | math round | into int), muted: ($out | str contains "MUTED")}
+}
+
+export def volume-tip [v: any]: nothing -> string {
+  if $v == null { return "No output" }
+  $"Volume: ($v.pct)%(if $v.muted { ', muted' })"
 }

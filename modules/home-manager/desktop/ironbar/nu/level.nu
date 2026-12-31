@@ -10,19 +10,6 @@
 
 use "@barLib@" *
 
-const WPCTL = "@wireplumber@/bin/wpctl"
-
-# "Volume: 0.45 [MUTED]"
-def volume []: nothing -> string {
-  # Not spelled out: replaceVars would take the literal for a placeholder.
-  let sink = (["@" "DEFAULT_AUDIO_SINK" "@"] | str join)
-  let out = (^$WPCTL get-volume $sink | complete).stdout
-  let v = ($out | parse --regex 'Volume: (?<v>[\d.]+)' | get 0?.v?)
-  if $v == null { return "No output" }
-  let pct = $"Volume: (($v | into float) * 100 | math round | into int)%"
-  if ($out | str contains "MUTED") { $"($pct), muted" } else { $pct }
-}
-
 def brightness []: nothing -> string {
   let dir = (glob /sys/class/backlight/* | get 0?)
   if $dir == null { return "No backlight" }
@@ -44,7 +31,7 @@ def battery []: nothing -> string {
 
 def main [name: string] {
   let tip = match $name {
-    "volume" => (volume)
+    "volume" => (volume-tip (read-volume))
     "brightness" => (brightness)
     "battery" => (battery)
     _ => { error make {msg: $"unknown level: ($name)"} }

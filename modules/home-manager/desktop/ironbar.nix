@@ -53,17 +53,14 @@
   # substituted copy instead.
   barLib = pkgs.replaceVars ./ironbar/nu/lib.nu {
     inherit utilLinux;
-    inherit (pkgs) ironbar;
+    inherit (pkgs) ironbar wireplumber;
     terminalBin = config.terminal.bin;
     terminalAppIdFlag = config.terminal.appIdFlag;
     terminalExecFlag = config.terminal.execFlag;
   };
 
   bridge = script "bridge" {inherit barLib;};
-  level = script "level" {
-    inherit barLib;
-    inherit (pkgs) wireplumber;
-  };
+  level = script "level" {inherit barLib;};
   # A built-in that shows a glyph, with its reading in the tooltip; see
   # level.nu. Never text that slides out on hover: the right side of the bar
   # is right-aligned, so that moved every module left of it, often out from
@@ -104,6 +101,10 @@
       inherit (pkgs) systemd bluez;
     };
     mpris = {inherit (pkgs) playerctl;};
+    volume_level = {
+      inherit barLib;
+      inherit (pkgs) pulseaudio;
+    };
     battery = {
       inherit (pkgs) mako libnotify;
       warning = toString batteryWarning;
@@ -180,7 +181,7 @@
       tooltip = "#${name}_tip";
     }
     // extra;
-  # The two scripts that stream: they print a record per niri or MPRIS event.
+  # The scripts that stream: they print a record per event.
   streamed = name: extra:
     status name 0 extra
     // {label = "#${name}_text{{watch:${bridge} listen ${name} ${scriptPath name}}}";};
@@ -447,6 +448,9 @@
         # Whatever changes width comes first. The list is right-aligned, so
         # these grow into the empty middle and nothing right of them moves.
         #
+        # The volume in percent, for a moment after it changes. Not beside its
+        # glyph, where it would push the modules left of that around.
+        (streamed "volume_level" {show_if = "#volume_level_shown";})
         # The attention slot: each prints no text while there is nothing to
         # say, which hides it. Their readings are always in the panel below.
         (streamed "watched" {show_if = "#watched_shown";})
