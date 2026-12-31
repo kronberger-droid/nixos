@@ -305,6 +305,42 @@
   # on scroll spares turning the volume up and hearing nothing.
   volumeStep = dir: "${utilLinux}/bin/flock -n \"$XDG_RUNTIME_DIR/bar-volume-scroll.lock\" sh -c '${wpctl} set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%${dir} && ${wpctl} set-mute @DEFAULT_AUDIO_SINK@ 0'; ${level} volume";
 
+  # Built-in: a click opens the mixer (output, mute, mic, per-app). The bar
+  # shows the level as one of three glyphs. The mic stays in the popup: one
+  # format serves the sink and the source label alike.
+  volumeModule = levelled "volume" {
+    type = "volume";
+    class = "mod";
+    format = "{icon}";
+    mute_format = "{icon}";
+    show_sources = false;
+    popup_orientation = "vertical";
+    sink_slider_orientation = "horizontal";
+    source_slider_orientation = "horizontal";
+    use_default_profiles = false;
+    icons = {
+      volume = "";
+      muted = "󰝟";
+      mic_volume = "";
+      mic_muted = "";
+    };
+    profiles = {
+      low = {
+        when = 33;
+        icons.volume = "";
+      };
+      medium = {
+        when = 66;
+        icons.volume = "";
+      };
+    };
+    on_click_right = "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle; ${level} volume";
+    on_click_middle = run "tui" "audio";
+    on_scroll_up = volumeStep "+";
+    on_scroll_down = volumeStep "-";
+    smooth_scroll_speed = 10;
+  };
+
   # waybar's battery glyphs, empty to full, spread evenly: 0-9% the first,
   # 90% and up the last. Profiles match the lowest `when` at or above the
   # charge and tag the module `profile-<name>` (not the docs'
@@ -451,10 +487,8 @@
       [
         # Whatever changes width comes first. The list is right-aligned, so
         # these grow into the empty middle and nothing right of them moves.
+        # The volume's percentage is the exception.
         #
-        # The volume in percent, for a moment after it changes. Not beside its
-        # glyph, where it would push the modules left of that around.
-        (streamed "volume_level" {show_if = "#volume_level_shown";})
         # The attention slot: each prints no text while there is nothing to
         # say, which hides it. Their readings are always in the panel below.
         (streamed "watched" {show_if = "#watched_shown";})
@@ -528,42 +562,21 @@
         })
         (status "network" 5000 {on_click_left = run "tui" "wifi";})
 
-        # Built-in: a click opens the mixer (output, mute, mic, per-app), which
-        # is also where the percentage lives; the bar shows the level as one
-        # of three glyphs. The mic stays in the popup too: one format serves
-        # the sink and the source label alike.
-        (levelled "volume" {
-          type = "volume";
-          class = "mod";
-          format = "{icon}";
-          mute_format = "{icon}";
-          show_sources = false;
-          popup_orientation = "vertical";
-          sink_slider_orientation = "horizontal";
-          source_slider_orientation = "horizontal";
-          use_default_profiles = false;
-          icons = {
-            volume = "";
-            muted = "󰝟";
-            mic_volume = "";
-            mic_muted = "";
-          };
-          profiles = {
-            low = {
-              when = 33;
-              icons.volume = "";
-            };
-            medium = {
-              when = 66;
-              icons.volume = "";
-            };
-          };
-          on_click_right = "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle; ${level} volume";
-          on_click_middle = run "tui" "audio";
-          on_scroll_up = volumeStep "+";
-          on_scroll_down = volumeStep "-";
-          smooth_scroll_speed = 10;
-        })
+        # The percentage, left of the glyph for a moment after a change, so the
+        # glyph stays put. Never on hover. The label only runs the script.
+        {
+          type = "label";
+          label = "{{watch:${scriptPath "volume_level"}}}";
+        }
+        (volumeModule
+          // {
+            name = "volume_level";
+            format = "{percentage}%";
+            mute_format = "{percentage}%";
+            show_if = "#volume_level_shown";
+            transition_type = "none";
+          })
+        volumeModule
         sep
       ]
       # Battery and backlight, on the hosts that have them; their trailing
@@ -776,6 +789,9 @@
     .mod:hover, .launcher:hover label, .power:hover label, .clock:hover label {
       color: @base03;
     }
+
+    /* Close to the glyph it belongs to. */
+    #volume_level { padding-right: 0; margin-right: 0; }
 
     .sep {
       padding: 0 2px;
